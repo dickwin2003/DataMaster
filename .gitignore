@@ -1,0 +1,33 @@
+# 配置文件
+config/metadata.db
+config/metadata.db-shm
+config/metadata.db-wal
+config/connections.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# 导出文件
+export/
+*.sql
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+nul
+
+# 测试
+*.pyc

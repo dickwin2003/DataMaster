@@ -1,0 +1,145 @@
+"""
+AI SQL 生成器
+使用 AI 模型根据自然语言生成 SQL 查询
+"""
+import json
+import requests
+from typing import Optional, Dict, Any, List
+
+
+class AISQLGenerator:
+    """AI SQL 生成器"""
+
+    def __init__(self, api_url: str, api_key: str, model: str = "gpt-3.5-turbo"):
+        """
+        初始化 AI SQL 生成器
+
+        Args:
+            api_url: API 端点 URL
+            api_key: API 密钥
+            model: 模型名称
+        """
+        self.api_url = api_url
+        self.api_key = api_key
+        self.model = model
+
+    def generate_sql(self, 
+                     prompt: str, 
+                     schema_info: Dict[str, List[str]] = None,
+                     database_type: str = "MySQL") -> tuple[bool, str]:
+        """
+        根据自然语言提示生成 SQL
+
+        Args:
+            prompt: 用户的自然语言查询
+            schema_info: 数据库架构信息 {table_name: [column1, column2, ...]}
+            database_type: 数据库类型
+
+        Returns:
+            (是否成功, SQL语句或错误信息)
+        """
+        try:
+            # 构建系统提示
+            system_prompt = self._build_system_prompt(schema_info, database_type)
+            
+            # 调用 AI API
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}"
+            }
+            
+            data = {
+                "model": self.model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt}
+                ],
+                "temperature": 0.3,
+                "max_tokens": 1000
+            }
+            
+            response = requests.post(
+                self.api_url,
+                headers=headers,
+                json=data,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                sql = result['choices'][0]['message']['content'].strip()
+                
+                # 清理 SQL（移除代码块标记）
+                sql = self._clean_sql(sql)
+                
+                return True, sql
+            else:
+                return False, f"API 错误: {response.status_code} - {response.text}"
+                
+        except Exception as e:
+            return False, f"生成 SQL 失败: {str(e)}"
+
+    def _build_system_prompt(self, schema_info: Dict[str, List[str]], database_type: str) -> str:
+        """构建系统提示"""
+        prompt = f"""你是一个专业的 {database_type} SQL 专家。你的任务是根据用户的自然语言描述生成准确的 SQL 查询语句。
+
+规则:
+1. 只返回 SQL 语句，不要有任何解释或额外文字
+2. SQL 语句必须符合 {database_type} 语法
+3. 使用提供的表和列名
+4. 确保 SQL 语句是安全的，不包含危险操作
+5. 优先使用 SELECT 查询
+"""
+        
+        if schema_info:
+            prompt += "\n\n数据库架构信息:\n"
+            for table_name, columns in schema_info.items():
+                prompt += f"\n表名: {table_name}\n"
+                prompt += f"列: {', '.join(columns)}\n"
+        
+        return prompt
+
+    def _clean_sql(self, sql: str) -> str:
+        """清理 SQL 语句"""
+        # 移除 Markdown 代码块标记
+        sql = sql.replace('```sql', '').replace('```', '')
+        
+        # 移除前后空白
+        sql = sql.strip()
+        
+        # 确保以分号结尾
+        if not sql.endswith(';'):
+            sql += ';'
+        
+        return sql
+
+    def test_connection(self) -> tuple[bool, str]:
+        """测试 AI API 连接"""
+        try:
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}"
+            }
+            
+            data = {
+                "model": self.model,
+                "messages": [
+                    {"role": "user", "content": "测试连接"}
+                ],
+                "max_tokens": 10
+            }
+            
+            response = requests.post(
+                self.api_url,
+                headers=headers,
+                json=data,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                return True, "API 连接成功"
+            else:
+                return False, f"API 连接失败: {response.status_code}"
+                
+        except Exception as e:
+            return False, f"连接测试失败: {str(e)}"
