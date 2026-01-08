@@ -15,6 +15,38 @@ from core.config_manager import ConfigManager
 
 class AIConfigDialog(QDialog):
     """AI 配置对话框"""
+    
+    # AI 供应商预设
+    PROVIDERS = {
+        "OpenAI": {
+            "url": "https://api.openai.com/v1/chat/completions",
+            "models": ["gpt-4", "gpt-4-turbo", "gpt-4o", "gpt-3.5-turbo"]
+        },
+        "DeepSeek": {
+            "url": "https://api.deepseek.com/v1/chat/completions",
+            "models": ["deepseek-chat", "deepseek-coder"]
+        },
+        "智谱 GLM": {
+            "url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+            "models": ["glm-4", "glm-4-plus", "glm-3-turbo"]
+        },
+        "Grok (xAI)": {
+            "url": "https://api.x.ai/v1/chat/completions",
+            "models": ["grok-beta", "grok-vision-beta"]
+        },
+        "Google Gemini": {
+            "url": "https://generativelanguage.googleapis.com/v1beta/chat/completions",
+            "models": ["gemini-pro", "gemini-pro-vision"]
+        },
+        "OpenRouter": {
+            "url": "https://openrouter.ai/api/v1/chat/completions",
+            "models": ["openai/gpt-4", "anthropic/claude-3-opus", "google/gemini-pro"]
+        },
+        "自定义": {
+            "url": "",
+            "models": []
+        }
+    }
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -25,7 +57,7 @@ class AIConfigDialog(QDialog):
     def init_ui(self):
         self.setWindowTitle("AI 配置")
         self.setModal(True)
-        self.resize(500, 300)
+        self.resize(550, 350)
 
         layout = QVBoxLayout()
 
@@ -36,6 +68,12 @@ class AIConfigDialog(QDialog):
 
         # 表单
         form_layout = QFormLayout()
+
+        # 供应商选择
+        self.provider_combo = QComboBox()
+        self.provider_combo.addItems(list(self.PROVIDERS.keys()))
+        self.provider_combo.currentTextChanged.connect(self.on_provider_changed)
+        form_layout.addRow("供应商:", self.provider_combo)
 
         # API URL
         self.api_url_input = QLineEdit(self.config.get('api_url', 'https://api.openai.com/v1/chat/completions'))
@@ -51,17 +89,12 @@ class AIConfigDialog(QDialog):
         # 模型
         self.model_combo = QComboBox()
         self.model_combo.setEditable(True)
-        self.model_combo.addItems([
-            "gpt-4",
-            "gpt-4-turbo",
-            "gpt-3.5-turbo",
-            "deepseek-chat",
-            "qwen-plus",
-            "glm-4"
-        ])
         current_model = self.config.get('model', 'gpt-3.5-turbo')
         self.model_combo.setCurrentText(current_model)
         form_layout.addRow("模型:", self.model_combo)
+        
+        # 根据当前 URL 自动选择供应商
+        self.auto_select_provider()
 
         layout.addLayout(form_layout)
 
@@ -81,6 +114,51 @@ class AIConfigDialog(QDialog):
 
         layout.addLayout(buttons)
         self.setLayout(layout)
+    
+    def on_provider_changed(self, provider_name):
+        """供应商改变时更新 URL 和模型列表"""
+        if provider_name in self.PROVIDERS:
+            provider = self.PROVIDERS[provider_name]
+            
+            # 更新 URL（如果不是自定义）
+            if provider_name != "自定义":
+                self.api_url_input.setText(provider["url"])
+            
+            # 更新模型列表
+            self.model_combo.clear()
+            if provider["models"]:
+                self.model_combo.addItems(provider["models"])
+            else:
+                # 自定义供应商，添加常见模型
+                self.model_combo.addItems([
+                    "gpt-4",
+                    "gpt-3.5-turbo",
+                    "deepseek-chat",
+                    "glm-4"
+                ])
+    
+    def auto_select_provider(self):
+        """根据当前 URL 自动选择供应商"""
+        current_url = self.api_url_input.text()
+        
+        for provider_name, provider_info in self.PROVIDERS.items():
+            if provider_info["url"] and provider_info["url"] in current_url:
+                self.provider_combo.setCurrentText(provider_name)
+                # 加载该供应商的模型列表
+                if provider_info["models"]:
+                    self.model_combo.clear()
+                    self.model_combo.addItems(provider_info["models"])
+                return
+        
+        # 如果没有匹配，选择"自定义"
+        self.provider_combo.setCurrentText("自定义")
+        self.model_combo.clear()
+        self.model_combo.addItems([
+            "gpt-4",
+            "gpt-3.5-turbo",
+            "deepseek-chat",
+            "glm-4"
+        ])
 
     def test_connection(self):
         """测试 AI API 连接"""
