@@ -2,7 +2,7 @@
 
 ## 📦 SQLite 元数据库
 
-DataTool 使用 SQLite 数据库存储所有配置信息，替代了之前的 JSON 文件方式。
+DataMaster 使用 SQLite 数据库存储所有配置信息，替代了之前的 JSON 文件方式。
 
 ### 数据库位置
 

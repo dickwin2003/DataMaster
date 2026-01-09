@@ -37,7 +37,7 @@
 
 ### 2. 同时连接多个数据库
 
-DataTool 支持同时连接多个数据库：
+DataMaster 支持同时连接多个数据库：
 
 1. 双击左侧的 `production_db` → 连接成功（显示 ✓）
 2. 双击左侧的 `analytics_db` → 连接成功（显示 ✓）

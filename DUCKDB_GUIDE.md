@@ -286,4 +286,4 @@ COPY (
 ) TO 'E:/output/filtered_data.csv' (HEADER);
 ```
 
-现在您可以像使用 DBeaver 一样使用 DataTool 分析数据了！
+现在您可以像使用 DBeaver 一样使用 DataMaster 分析数据了！

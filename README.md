@@ -1,4 +1,4 @@
-# DataTool - SQL 编辑器
+# DataMaster - SQL 编辑器
 
 Navicat 风格的数据库查询和管理工具，支持多连接管理、多 SQL 查询、批量导出、AI 智能生成 SQL 和跨库数据传输。
 

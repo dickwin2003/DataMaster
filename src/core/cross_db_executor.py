@@ -72,6 +72,16 @@ class CrossDBSQLExecutor:
         Returns:
             True 如果包含跨库引用
         """
+        # 检查是否是 DuckDB 的文件路径查询（包含引号的文件路径）
+        # 匹配模式: FROM '路径' 或 FROM "路径"
+        import re
+        if re.search(r"FROM\s+['\"].*?[/\\].*?['\"]", sql, re.IGNORECASE):
+            return False
+        
+        # 检查是否是 DuckDB 的 read_* 函数调用
+        if 'read_csv_auto(' in sql or 'read_parquet(' in sql or 'read_json_auto(' in sql:
+            return False
+        
         references = self.parse_cross_db_references(sql)
         return len(references) > 0
     
@@ -206,6 +216,12 @@ class CrossDBSQLExecutor:
             if target_conn not in self.active_connectors:
                 return False, None, f"目标连接 '{target_conn}' 未激活"
             
+            # 尝试从连接配置中获取默认数据库
+            target_db = None
+            target_connector = self.active_connectors[target_conn]
+            if hasattr(target_connector, '_database') and target_connector._database:
+                target_db = target_connector._database
+            
             # 提取 SELECT 部分
             select_match = re.search(r'SELECT\s+.+', sql, re.IGNORECASE | re.DOTALL)
             if not select_match:
@@ -249,16 +265,24 @@ class CrossDBSQLExecutor:
                 return True, 0, "源查询无数据，未插入任何行"
             
             # 插入到目标连接
-            target_connector = self.active_connectors[target_conn]
             target_connection = target_connector.get_connection()
             target_cursor = target_connection.cursor()
+            
+            # 如果有默认数据库，先切换到该数据库
+            if target_db:
+                try:
+                    target_cursor.execute(f"USE `{target_db}`")
+                except:
+                    pass
             
             # 构建 INSERT 语句
             placeholders = ', '.join(['?' if hasattr(target_connector, 'get_database_type') 
                                      and target_connector.get_database_type() in ['SQLite', 'DuckDB']
                                      else '%s'] * len(columns))
             
-            insert_sql = f"INSERT INTO {target_table} ({', '.join(columns)}) VALUES ({placeholders})"
+            # 如果有数据库名，使用完整表名
+            full_table_name = f"`{target_db}`.`{target_table}`" if target_db else f"`{target_table}`"
+            insert_sql = f"INSERT INTO {full_table_name} ({', '.join(columns)}) VALUES ({placeholders})"
             
             # 批量插入
             target_cursor.executemany(insert_sql, rows)
@@ -279,15 +303,33 @@ class CrossDBSQLExecutor:
         例如: CREATE TABLE 127.t1 AS SELECT * FROM ee.无标题
         """
         try:
-            # 解析 CREATE TABLE 目标
-            create_match = re.search(r'CREATE\s+TABLE\s+([a-zA-Z0-9_\u4e00-\u9fa5]+)\.([a-zA-Z0-9_\u4e00-\u9fa5]+)', 
+            # 解析 CREATE TABLE 目标 - 支持三段式和两段式
+            # 先尝试三段式: connection.database.table
+            create_match_three = re.search(r'CREATE\s+TABLE\s+([a-zA-Z0-9_\u4e00-\u9fa5]+)\.([a-zA-Z0-9_\u4e00-\u9fa5]+)\.([a-zA-Z0-9_\u4e00-\u9fa5]+)', 
                                     sql, re.IGNORECASE)
             
-            if not create_match:
-                return False, None, "无法解析 CREATE TABLE 目标表"
-            
-            target_conn = create_match.group(1)
-            target_table = create_match.group(2)
+            if create_match_three:
+                target_conn = create_match_three.group(1)
+                target_db = create_match_three.group(2)
+                target_table = create_match_three.group(3)
+            else:
+                # 尝试两段式: connection.table
+                create_match_two = re.search(r'CREATE\s+TABLE\s+([a-zA-Z0-9_\u4e00-\u9fa5]+)\.([a-zA-Z0-9_\u4e00-\u9fa5]+)', 
+                                        sql, re.IGNORECASE)
+                
+                if not create_match_two:
+                    return False, None, "无法解析 CREATE TABLE 目标表"
+                
+                target_conn = create_match_two.group(1)
+                target_table = create_match_two.group(2)
+                
+                # 尝试从连接配置中获取默认数据库
+                target_db = None
+                if target_conn in self.active_connectors:
+                    target_connector = self.active_connectors[target_conn]
+                    # 尝试从连接器获取配置的数据库
+                    if hasattr(target_connector, '_database') and target_connector._database:
+                        target_db = target_connector._database
             
             # 检查目标连接
             if target_conn not in self.active_connectors:
@@ -302,12 +344,54 @@ class CrossDBSQLExecutor:
                 
                 select_sql = 'SELECT' + select_match.group(0)[9:]  # 去掉 "AS "
                 
-                # 解析 SELECT 中的表引用
+                # 检查 SELECT 是否包含 DuckDB 文件路径（引号包裹的路径）
+                has_file_path = re.search(r"FROM\s+['\"].*?[/\\].*?['\"]", select_sql, re.IGNORECASE)
+                
+                if has_file_path:
+                    # DuckDB 文件路径查询，直接在目标连接执行完整的 CREATE TABLE AS SELECT
+                    target_connector = self.active_connectors[target_conn]
+                    if not target_connector:
+                        return False, None, f"目标连接 '{target_conn}' 对象无效"
+                    
+                    target_connection = target_connector.get_connection()
+                    if not target_connection:
+                        return False, None, f"无法获取目标连接 '{target_conn}' 的数据库连接"
+                    
+                    target_cursor = target_connection.cursor()
+                    
+                    # 如果指定了数据库，先切换到该数据库
+                    if target_db:
+                        try:
+                            target_cursor.execute(f"USE {target_db}")
+                        except:
+                            pass
+                    
+                    # 构建完整的表名
+                    full_target_table = f"{target_db}.{target_table}" if target_db else target_table
+                    
+                    # 构建完整的 CREATE TABLE AS SELECT 语句
+                    create_sql = f"CREATE TABLE {full_target_table} AS {select_sql}"
+                    
+                    try:
+                        target_cursor.execute(create_sql)
+                        target_connection.commit()
+                        
+                        # 获取创建的行数
+                        target_cursor.execute(f"SELECT COUNT(*) FROM {full_target_table}")
+                        row_count = target_cursor.fetchone()[0]
+                        target_cursor.close()
+                        
+                        return True, row_count, f"成功创建表 {full_target_table} 并插入 {row_count} 行数据"
+                    except Exception as e:
+                        target_cursor.close()
+                        return False, None, f"创建表失败: {str(e)}"
+                
+                # 解析 SELECT 中的表引用（非文件路径）
                 select_references = self.parse_cross_db_references(select_sql)
                 
                 if select_references:
                     # 跨库 CREATE TABLE AS SELECT
-                    source_connections = set([conn_name for conn_name, _ in select_references])
+                    source_connections = set([conn_name for conn_name, db_name, table_name in select_references])
                     
                     if len(source_connections) > 1:
                         return False, None, "SELECT 语句中不能引用多个连接的表"
@@ -326,9 +410,13 @@ class CrossDBSQLExecutor:
                         return False, None, f"源连接 '{source_conn}' 对象无效"
                     
                     modified_select = select_sql
-                    for ref_conn, table_name in select_references:
+                    for ref_conn, db_name, table_name in select_references:
                         if ref_conn == source_conn:
-                            modified_select = modified_select.replace(f"{ref_conn}.{table_name}", table_name)
+                            # 替换三段式或两段式引用
+                            if db_name:
+                                modified_select = modified_select.replace(f"{ref_conn}.{db_name}.{table_name}", f"{db_name}.{table_name}")
+                            else:
+                                modified_select = modified_select.replace(f"{ref_conn}.{table_name}", table_name)
                     
                     # 执行 SELECT
                     source_connection = source_connector.get_connection()
@@ -338,7 +426,15 @@ class CrossDBSQLExecutor:
                     source_cursor = source_connection.cursor()
                     source_cursor.execute(modified_select)
                     
-                    columns = [desc[0] for desc in source_cursor.description]
+                    # 获取列信息（包括类型）
+                    columns = []
+                    column_types = []
+                    for desc in source_cursor.description:
+                        col_name = desc[0]
+                        col_type = desc[1] if len(desc) > 1 else None
+                        columns.append(col_name)
+                        column_types.append((col_name, col_type, desc))
+                    
                     rows = source_cursor.fetchall()
                     source_cursor.close()
                     
@@ -355,9 +451,25 @@ class CrossDBSQLExecutor:
                     
                     target_cursor = target_connection.cursor()
                     
-                    # 构建 CREATE TABLE 语句（简化版，使用通用类型）
-                    col_defs = [f"{col} VARCHAR(255)" for col in columns]
-                    create_sql = f"CREATE TABLE {target_table} ({', '.join(col_defs)})"
+                    # 如果指定了数据库，先切换到该数据库
+                    if target_db:
+                        try:
+                            target_cursor.execute(f"USE {target_db}")
+                        except:
+                            # 如果 USE 失败，尝试在表名中包含数据库名
+                            pass
+                    
+                    # 构建完整的表名
+                    full_target_table = f"{target_db}.{target_table}" if target_db else target_table
+                    
+                    # 构建 CREATE TABLE 语句（根据源表列类型）
+                    col_defs = []
+                    for col_name, col_type, desc in column_types:
+                        # 根据数据类型代码映射到 SQL 类型
+                        sql_type = self._map_column_type(col_type, desc)
+                        col_defs.append(f"`{col_name}` {sql_type}")
+                    
+                    create_sql = f"CREATE TABLE {full_target_table} ({', '.join(col_defs)})"
                     target_cursor.execute(create_sql)
                     
                     # 插入数据
@@ -365,7 +477,7 @@ class CrossDBSQLExecutor:
                         placeholders = ', '.join(['?' if hasattr(target_connector, 'get_database_type') 
                                                  and target_connector.get_database_type() in ['SQLite', 'DuckDB']
                                                  else '%s'] * len(columns))
-                        insert_sql = f"INSERT INTO {target_table} ({', '.join(columns)}) VALUES ({placeholders})"
+                        insert_sql = f"INSERT INTO {full_target_table} ({', '.join(columns)}) VALUES ({placeholders})"
                         target_cursor.executemany(insert_sql, rows)
                     
                     target_connection.commit()
@@ -531,3 +643,64 @@ class CrossDBSQLExecutor:
             info_parts.append(f"  • {conn_name}: {', '.join(tables)} ({status})")
         
         return '\n'.join(info_parts)
+    
+    def _map_column_type(self, col_type, desc) -> str:
+        """
+        映射列类型到 SQL 类型
+        
+        Args:
+            col_type: 列类型代码
+            desc: cursor.description 中的列描述元组
+            
+        Returns:
+            SQL 类型字符串
+        """
+        # 获取列的显示大小（如果有）
+        display_size = desc[2] if len(desc) > 2 else None
+        precision = desc[4] if len(desc) > 4 else None
+        scale = desc[5] if len(desc) > 5 else None
+        
+        # 常见的 Python DB-API 类型代码映射
+        # 参考: https://www.python.org/dev/peps/pep-0249/
+        import sys
+        
+        # 尝试导入 MySQLdb 类型常量
+        try:
+            import MySQLdb.constants.FIELD_TYPE as FIELD_TYPE
+            type_map = {
+                FIELD_TYPE.TINY: 'TINYINT',
+                FIELD_TYPE.SHORT: 'SMALLINT',
+                FIELD_TYPE.LONG: 'INT',
+                FIELD_TYPE.LONGLONG: 'BIGINT',
+                FIELD_TYPE.FLOAT: 'FLOAT',
+                FIELD_TYPE.DOUBLE: 'DOUBLE',
+                FIELD_TYPE.DECIMAL: f'DECIMAL({precision},{scale})' if precision and scale else 'DECIMAL(10,2)',
+                FIELD_TYPE.DATE: 'DATE',
+                FIELD_TYPE.DATETIME: 'DATETIME',
+                FIELD_TYPE.TIMESTAMP: 'TIMESTAMP',
+                FIELD_TYPE.TIME: 'TIME',
+                FIELD_TYPE.YEAR: 'YEAR',
+                FIELD_TYPE.STRING: f'VARCHAR({display_size})' if display_size and display_size < 65535 else 'TEXT',
+                FIELD_TYPE.VAR_STRING: f'VARCHAR({display_size})' if display_size and display_size < 65535 else 'TEXT',
+                FIELD_TYPE.BLOB: 'TEXT',
+                FIELD_TYPE.TINY_BLOB: 'TEXT',
+                FIELD_TYPE.MEDIUM_BLOB: 'MEDIUMTEXT',
+                FIELD_TYPE.LONG_BLOB: 'LONGTEXT',
+            }
+            
+            if col_type in type_map:
+                return type_map[col_type]
+        except ImportError:
+            pass
+        
+        # 如果没有类型信息或无法识别，使用通用类型
+        if display_size:
+            if display_size > 65535:
+                return 'TEXT'
+            elif display_size > 255:
+                return f'VARCHAR({min(display_size, 65535)})'
+            else:
+                return f'VARCHAR({max(display_size, 255)})'
+        
+        # 默认使用 TEXT 类型以支持长字符串
+        return 'TEXT'

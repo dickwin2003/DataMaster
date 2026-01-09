@@ -1,4 +1,4 @@
-# DataTool 新功能说明
+# DataMaster 新功能说明
 
 ## 1. 多数据源支持
 
@@ -76,7 +76,7 @@ connector.load_parquet('data.parquet', table_name='my_table')
 
 ### 配置存储方式
 
-DataTool 使用 **SQLite 数据库** 存储所有配置信息，替代了传统的 JSON 文件方式。
+DataMaster 使用 **SQLite 数据库** 存储所有配置信息，替代了传统的 JSON 文件方式。
 
 **数据库位置**：`config/metadata.db`
 

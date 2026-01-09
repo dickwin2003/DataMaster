@@ -106,11 +106,11 @@ class DuckDBConnector:
     
     def load_csv(self, file_path: str, table_name: str = None):
         """
-        加载 CSV 文件到 DuckDB
+        加载 CSV 文件到 DuckDB（创建视图）
 
         Args:
             file_path: CSV 文件路径
-            table_name: 表名，默认使用文件名
+            table_name: 视图名，默认使用文件名
         """
         if not self.is_connected():
             return False, "未连接到数据库"
@@ -118,36 +118,38 @@ class DuckDBConnector:
         try:
             import re
             
-            # 生成表名
+            # 生成视图名
             if table_name is None:
                 table_name = Path(file_path).stem
             
-            # 确保表名合法
-            table_name = re.sub(r'[^a-zA-Z0-9_]', '_', table_name)
+            # 确保视图名合法（保留中文字符）
+            # 只替换特殊字符，保留字母、数字、下划线和中文
+            table_name = re.sub(r'[^\w\u4e00-\u9fa5]', '_', table_name)
             if not table_name or table_name[0].isdigit():
                 table_name = 't_' + table_name
             
             # 转换为绝对路径并处理反斜杠
             abs_path = str(Path(file_path).absolute()).replace('\\', '/')
             
-            query = f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM read_csv_auto('{abs_path}')"
+            # 创建视图而不是表，这样可以像普通表一样使用
+            query = f"CREATE OR REPLACE VIEW {table_name} AS SELECT * FROM read_csv_auto('{abs_path}')"
             self._connection.execute(query)
             
-            # 验证表是否创建成功
+            # 验证视图是否创建成功
             result = self._connection.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()
             row_count = result[0] if result else 0
             
-            return True, f"成功加载 CSV 文件到表 {table_name}，共 {row_count} 行"
+            return True, f"成功加载 CSV 文件到视图 {table_name}，共 {row_count} 行"
         except Exception as e:
             return False, f"加载 CSV 失败: {str(e)}"
     
     def load_parquet(self, file_path: str, table_name: str = None):
         """
-        加载 Parquet 文件到 DuckDB
+        加载 Parquet 文件到 DuckDB（创建视图）
 
         Args:
             file_path: Parquet 文件路径
-            table_name: 表名，默认使用文件名
+            table_name: 视图名，默认使用文件名
         """
         if not self.is_connected():
             return False, "未连接到数据库"
@@ -155,26 +157,27 @@ class DuckDBConnector:
         try:
             import re
             
-            # 生成表名
+            # 生成视图名
             if table_name is None:
                 table_name = Path(file_path).stem
             
-            # 确保表名合法
-            table_name = re.sub(r'[^a-zA-Z0-9_]', '_', table_name)
+            # 确保视图名合法（保留中文字符）
+            table_name = re.sub(r'[^\w\u4e00-\u9fa5]', '_', table_name)
             if not table_name or table_name[0].isdigit():
                 table_name = 't_' + table_name
             
             # 转换为绝对路径并处理反斜杠
             abs_path = str(Path(file_path).absolute()).replace('\\', '/')
             
-            query = f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM read_parquet('{abs_path}')"
+            # 创建视图而不是表
+            query = f"CREATE OR REPLACE VIEW {table_name} AS SELECT * FROM read_parquet('{abs_path}')"
             self._connection.execute(query)
             
-            # 验证表是否创建成功
+            # 验证视图是否创建成功
             result = self._connection.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()
             row_count = result[0] if result else 0
             
-            return True, f"成功加载 Parquet 文件到表 {table_name}，共 {row_count} 行"
+            return True, f"成功加载 Parquet 文件到视图 {table_name}，共 {row_count} 行"
         except Exception as e:
             return False, f"加载 Parquet 失败: {str(e)}"
     
