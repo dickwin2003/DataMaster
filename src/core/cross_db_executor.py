@@ -272,17 +272,19 @@ class CrossDBSQLExecutor:
             if target_db:
                 try:
                     target_cursor.execute(f"USE `{target_db}`")
-                except:
-                    pass
+                except Exception as e:
+                    target_cursor.close()
+                    return False, None, f"切换到数据库 '{target_db}' 失败: {str(e)}"
             
             # 构建 INSERT 语句
             placeholders = ', '.join(['?' if hasattr(target_connector, 'get_database_type') 
                                      and target_connector.get_database_type() in ['SQLite', 'DuckDB']
                                      else '%s'] * len(columns))
             
-            # 如果有数据库名，使用完整表名
-            full_table_name = f"`{target_db}`.`{target_table}`" if target_db else f"`{target_table}`"
-            insert_sql = f"INSERT INTO {full_table_name} ({', '.join(columns)}) VALUES ({placeholders})"
+            # MySQL 不支持 INSERT INTO database.table 语法，必须先 USE database
+            # 所以这里只使用表名
+            table_name_only = f"`{target_table}`"
+            insert_sql = f"INSERT INTO {table_name_only} ({', '.join(columns)}) VALUES ({placeholders})"
             
             # 批量插入
             target_cursor.executemany(insert_sql, rows)
@@ -362,26 +364,28 @@ class CrossDBSQLExecutor:
                     # 如果指定了数据库，先切换到该数据库
                     if target_db:
                         try:
-                            target_cursor.execute(f"USE {target_db}")
-                        except:
-                            pass
+                            target_cursor.execute(f"USE `{target_db}`")
+                        except Exception as e:
+                            target_cursor.close()
+                            return False, None, f"切换到数据库 '{target_db}' 失败: {str(e)}"
                     
-                    # 构建完整的表名
-                    full_target_table = f"{target_db}.{target_table}" if target_db else target_table
+                    # MySQL 不支持 CREATE TABLE database.table 语法，必须先 USE database
+                    # 所以这里只使用表名
+                    table_name_only = f"`{target_table}`"
                     
                     # 构建完整的 CREATE TABLE AS SELECT 语句
-                    create_sql = f"CREATE TABLE {full_target_table} AS {select_sql}"
+                    create_sql = f"CREATE TABLE {table_name_only} AS {select_sql}"
                     
                     try:
                         target_cursor.execute(create_sql)
                         target_connection.commit()
                         
                         # 获取创建的行数
-                        target_cursor.execute(f"SELECT COUNT(*) FROM {full_target_table}")
+                        target_cursor.execute(f"SELECT COUNT(*) FROM {table_name_only}")
                         row_count = target_cursor.fetchone()[0]
                         target_cursor.close()
                         
-                        return True, row_count, f"成功创建表 {full_target_table} 并插入 {row_count} 行数据"
+                        return True, row_count, f"成功创建表 {target_table} 并插入 {row_count} 行数据"
                     except Exception as e:
                         target_cursor.close()
                         return False, None, f"创建表失败: {str(e)}"
@@ -454,13 +458,14 @@ class CrossDBSQLExecutor:
                     # 如果指定了数据库，先切换到该数据库
                     if target_db:
                         try:
-                            target_cursor.execute(f"USE {target_db}")
-                        except:
-                            # 如果 USE 失败，尝试在表名中包含数据库名
-                            pass
+                            target_cursor.execute(f"USE `{target_db}`")
+                        except Exception as e:
+                            target_cursor.close()
+                            return False, None, f"切换到数据库 '{target_db}' 失败: {str(e)}"
                     
-                    # 构建完整的表名
-                    full_target_table = f"{target_db}.{target_table}" if target_db else target_table
+                    # MySQL 不支持 CREATE TABLE database.table 语法，必须先 USE database
+                    # 所以这里只使用表名
+                    table_name_only = f"`{target_table}`"
                     
                     # 构建 CREATE TABLE 语句（根据源表列类型）
                     col_defs = []
@@ -469,7 +474,7 @@ class CrossDBSQLExecutor:
                         sql_type = self._map_column_type(col_type, desc)
                         col_defs.append(f"`{col_name}` {sql_type}")
                     
-                    create_sql = f"CREATE TABLE {full_target_table} ({', '.join(col_defs)})"
+                    create_sql = f"CREATE TABLE {table_name_only} ({', '.join(col_defs)})"
                     target_cursor.execute(create_sql)
                     
                     # 插入数据
@@ -477,7 +482,7 @@ class CrossDBSQLExecutor:
                         placeholders = ', '.join(['?' if hasattr(target_connector, 'get_database_type') 
                                                  and target_connector.get_database_type() in ['SQLite', 'DuckDB']
                                                  else '%s'] * len(columns))
-                        insert_sql = f"INSERT INTO {full_target_table} ({', '.join(columns)}) VALUES ({placeholders})"
+                        insert_sql = f"INSERT INTO {table_name_only} ({', '.join(columns)}) VALUES ({placeholders})"
                         target_cursor.executemany(insert_sql, rows)
                     
                     target_connection.commit()

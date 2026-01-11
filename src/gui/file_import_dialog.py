@@ -222,6 +222,19 @@ class FileImportDialog(QDialog):
         import_group = QGroupBox("4. 导入设置")
         import_layout = QVBoxLayout()
         
+        # 数据库选择（仅 MySQL/StarRocks 显示）
+        db_select_layout = QHBoxLayout()
+        db_select_layout.addWidget(QLabel("目标数据库:"))
+        
+        self.database_combo = QComboBox()
+        self.database_combo.currentTextChanged.connect(self.on_database_changed)
+        db_select_layout.addWidget(self.database_combo)
+        db_select_layout.addStretch()
+        import_layout.addLayout(db_select_layout)
+        
+        # 加载数据库列表
+        self.load_databases()
+        
         # 表选择方式
         table_mode_layout = QHBoxLayout()
         table_mode_layout.addWidget(QLabel("导入方式:"))
@@ -610,6 +623,75 @@ class FileImportDialog(QDialog):
                 widget.setChecked(False)
         self.update_preview()
     
+    def load_databases(self):
+        """加载数据库列表"""
+        try:
+            if not self.connector or not self.connector.is_connected():
+                self.database_combo.setVisible(False)
+                return
+            
+            # 获取数据库类型
+            db_type = "MySQL"
+            if hasattr(self.connector, 'get_database_type'):
+                db_type = self.connector.get_database_type()
+            
+            # 只有 MySQL/StarRocks 支持多数据库
+            if db_type not in ['MySQL', 'StarRocks']:
+                self.database_combo.setVisible(False)
+                return
+            
+            connection = self.connector.get_connection()
+            cursor = connection.cursor()
+            
+            # 获取当前数据库
+            cursor.execute("SELECT DATABASE()")
+            current_db = cursor.fetchone()
+            current_db_name = current_db[0] if current_db and current_db[0] else None
+            
+            # 获取所有数据库
+            cursor.execute("SHOW DATABASES")
+            databases = [row[0] for row in cursor.fetchall()]
+            
+            cursor.close()
+            
+            # 填充下拉框
+            self.database_combo.clear()
+            for db in databases:
+                self.database_combo.addItem(db)
+                if db == current_db_name:
+                    self.database_combo.setCurrentText(db)
+            
+            self.database_combo.setVisible(True)
+        
+        except Exception as e:
+            self.database_combo.setVisible(False)
+    
+    def on_database_changed(self, database_name):
+        """数据库改变时重新加载表列表"""
+        if not database_name:
+            return
+        
+        try:
+            if not self.connector or not self.connector.is_connected():
+                return
+            
+            # 获取数据库类型
+            db_type = "MySQL"
+            if hasattr(self.connector, 'get_database_type'):
+                db_type = self.connector.get_database_type()
+            
+            if db_type in ['MySQL', 'StarRocks']:
+                connection = self.connector.get_connection()
+                cursor = connection.cursor()
+                cursor.execute(f"USE `{database_name}`")
+                cursor.close()
+            
+            # 重新加载表列表
+            self.load_existing_tables()
+        
+        except Exception as e:
+            pass
+    
     def load_existing_tables(self):
         """加载现有表列表"""
         try:
@@ -627,7 +709,12 @@ class FileImportDialog(QDialog):
             # 获取表列表
             tables = []
             if db_type in ['MySQL', 'StarRocks']:
-                cursor.execute("SHOW TABLES")
+                # 使用选中的数据库
+                selected_db = self.database_combo.currentText() if self.database_combo.isVisible() else None
+                if selected_db:
+                    cursor.execute(f"SHOW TABLES FROM `{selected_db}`")
+                else:
+                    cursor.execute("SHOW TABLES")
                 tables = [row[0] for row in cursor.fetchall()]
             elif db_type == 'SQLite':
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
@@ -663,6 +750,19 @@ class FileImportDialog(QDialog):
         if not self.connector or not self.connector.is_connected():
             QMessageBox.warning(self, "警告", "请先连接数据库")
             return
+        
+        # 确保使用正确的数据库
+        if self.database_combo.isVisible():
+            selected_db = self.database_combo.currentText()
+            if selected_db:
+                try:
+                    connection = self.connector.get_connection()
+                    cursor = connection.cursor()
+                    cursor.execute(f"USE `{selected_db}`")
+                    cursor.close()
+                except Exception as e:
+                    QMessageBox.warning(self, "警告", f"切换数据库失败: {str(e)}")
+                    return
         
         # 获取表名
         if self.table_mode_combo.currentText() == "新建表":

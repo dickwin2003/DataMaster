@@ -1735,24 +1735,36 @@ class MainWindow(QMainWindow):
                 full_table_name = table_name
                 conn_name = None
                 db_name = None
-
-                # 检查是否是 DuckDB 的文件路径（必须包含路径分隔符）
-                # 注意：只有包含路径分隔符的才是文件路径，单纯的文件扩展名不算
-                is_file_path = ('/' in table_name or '\\' in table_name)
-
-                if is_file_path:
-                    # DuckDB 文件路径，直接用单引号包裹，不需要三段式引用
-                    # 格式: SELECT * FROM 'C:/path/to/file.csv' LIMIT 100;
-                    full_table_name = f"'{table_name}'"
-                    # 直接生成查询，跳过后续的三段式引用逻辑
-                    query = f"SELECT * FROM {full_table_name} LIMIT 100;"
+                
+                # 首先检查是否是 DuckDB 连接（通过活动连接判断）
+                is_duckdb = False
+                temp_parent = parent
+                temp_conn_name = None
+                
+                # 向上查找连接节点
+                while temp_parent:
+                    temp_data = temp_parent.data(0, Qt.UserRole)
+                    if temp_data and temp_data.get('type') == 'connection':
+                        temp_conn_name = temp_data.get('name', '')
+                        break
+                    temp_parent = temp_parent.parent()
+                
+                # 检查活动连接器的类型
+                if temp_conn_name and temp_conn_name in self.active_connectors:
+                    connector = self.active_connectors[temp_conn_name]
+                    if hasattr(connector, 'get_database_type'):
+                        is_duckdb = connector.get_database_type() == 'DuckDB'
+                
+                # DuckDB 的表/视图直接使用表名，不需要三段式引用
+                if is_duckdb:
+                    query = f"SELECT * FROM {table_name} LIMIT 100;"
                     current_tab = self.query_tabs.currentWidget()
                     if current_tab and hasattr(current_tab, 'sql_editor'):
                         current_tab.sql_editor.setPlainText(query)
                         current_tab.sql_editor.setFocus()
                     return
                 
-                # 普通表名，始终构建完整的三段式引用：连接名.数据库名.表名
+                # 普通表名（非DuckDB），始终构建完整的三段式引用：连接名.数据库名.表名
                 if parent:
                     parent_data = parent.data(0, Qt.UserRole)
                     
@@ -1984,31 +1996,28 @@ class MainWindow(QMainWindow):
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
                 tables = cursor.fetchall()
             elif db_type == 'DuckDB':
-                # DuckDB 统一查询表和视图
-                cursor.execute("SHOW TABLES")
-                tables = cursor.fetchall()
-                # 也查询视图
+                # DuckDB 查询所有表和视图（包括从CSV/Parquet创建的视图）
                 try:
-                    cursor.execute("SELECT table_name FROM information_schema.tables WHERE table_type = 'VIEW'")
-                    views = cursor.fetchall()
-                    tables.extend(views)
+                    # 使用 information_schema 查询所有表和视图
+                    cursor.execute("""
+                        SELECT table_name 
+                        FROM information_schema.tables 
+                        WHERE table_schema = 'main'
+                        ORDER BY table_name
+                    """)
+                    tables = cursor.fetchall()
                 except:
-                    # 如果查询视图失败，只使用表
-                    pass
+                    # 如果 information_schema 不可用，使用 SHOW TABLES
+                    cursor.execute("SHOW TABLES")
+                    tables = cursor.fetchall()
             
             # 添加表节点
             for table in tables:
                 table_name = table[0]
                 table_item = QTreeWidgetItem(parent_item)
                 
-                # 对于 DuckDB，如果表名是文件路径，只显示文件名
-                display_name = table_name
-                if db_type == 'DuckDB' and ('/' in table_name or '\\' in table_name):
-                    # 提取文件名用于显示
-                    import os
-                    display_name = os.path.basename(table_name)
-                
-                table_item.setText(0, display_name)
+                # 直接使用表名显示（DuckDB的视图已经是清晰的名称）
+                table_item.setText(0, table_name)
                 table_item.setIcon(0, self.icon_table)
                 table_item.setData(0, Qt.UserRole, {'type': 'table', 'name': table_name})
                 
