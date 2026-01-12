@@ -824,11 +824,21 @@ class ResultTab(QWidget):
 
         layout.addLayout(toolbar)
 
-        # 结果表格
+        # 结果表格 - SQLiteStudio 风格
         self.table = QTableWidget()
         self.table.setColumnCount(len(columns))
         self.table.setHorizontalHeaderLabels(columns)
         self.table.setRowCount(len(rows))
+        
+        # 设置表格样式
+        self.table.setShowGrid(True)  # 显示网格线
+        self.table.setAlternatingRowColors(True)  # 交替行颜色
+        self.table.setStyleSheet("""
+            QTableWidget {
+                gridline-color: #e0e0e0;
+                alternate-background-color: #f9f9f9;
+            }
+        """)
 
         # 填充数据
         for row_idx, row in enumerate(rows):
@@ -836,12 +846,25 @@ class ResultTab(QWidget):
                 # 使用自定义的 NumericTableWidgetItem 支持数值排序
                 item = NumericTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                
+                # NULL 值特殊显示
+                if value is None:
+                    item.setForeground(QColor("#999999"))
+                    font = item.font()
+                    font.setItalic(True)
+                    item.setFont(font)
+                
                 self.table.setItem(row_idx, col_idx, item)
 
         # 调整列宽 - 允许用户手动调整
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Interactive)  # 允许用户调整列宽
-        header.setStretchLastSection(False)
+        header.setStretchLastSection(True)  # 最后一列拉伸
+        header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        
+        # 设置行头
+        self.table.verticalHeader().setDefaultSectionSize(28)  # 行高
+        self.table.verticalHeader().setVisible(True)  # 显示行号
         
         # 启用排序功能
         self.table.setSortingEnabled(True)
@@ -995,45 +1018,254 @@ class MainWindow(QMainWindow):
         self.init_ai_generator()
     
     def init_icons(self):
-        """初始化图标 - Apple 风格现代化设计"""
-        from PyQt5.QtGui import QPixmap, QPainter, QBrush, QLinearGradient, QPen, QPainterPath
+        """初始化图标 - SQLiteStudio 风格"""
+        from PyQt5.QtGui import QPixmap, QPainter, QBrush, QPen, QPainterPath, QPolygonF
+        from PyQt5.QtCore import QPointF
         
-        # 创建 Apple 风格的渐变圆角矩形图标
-        def create_apple_icon(color1, color2, size=16):
+        # 创建数据库图标 (圆柱体)
+        def create_database_icon(color, size=16):
             pixmap = QPixmap(size, size)
             pixmap.fill(Qt.transparent)
             painter = QPainter(pixmap)
             painter.setRenderHint(QPainter.Antialiasing)
             
-            # 创建渐变
-            gradient = QLinearGradient(0, 0, 0, size)
-            gradient.setColorAt(0, QColor(color1))
-            gradient.setColorAt(1, QColor(color2))
+            painter.setPen(QPen(QColor(color), 1.5))
+            painter.setBrush(QBrush(QColor(color).lighter(150)))
             
-            # 绘制圆角矩形
-            painter.setBrush(QBrush(gradient))
-            painter.setPen(Qt.NoPen)
-            path = QPainterPath()
-            path.addRoundedRect(2, 2, size-4, size-4, 3, 3)
-            painter.fillPath(path, QBrush(gradient))
+            # 绘制圆柱体
+            # 顶部椭圆
+            painter.drawEllipse(2, 2, size-4, size//3)
+            # 中间矩形
+            painter.drawRect(2, 2 + size//6, size-4, size//2)
+            # 底部椭圆
+            painter.drawEllipse(2, 2 + size//2, size-4, size//3)
             
             painter.end()
             return QIcon(pixmap)
         
-        # 数据库 - 蓝色渐变 (类似 macOS 文件夹)
-        self.icon_database = create_apple_icon("#007AFF", "#0051D5")
-        # 系统数据库 - 灰色渐变
-        self.icon_database_sys = create_apple_icon("#8E8E93", "#636366")
-        # 表 - 绿色渐变 (类似 Numbers)
-        self.icon_table = create_apple_icon("#34C759", "#248A3D")
-        # 视图 - 橙色渐变 (类似 Pages)
-        self.icon_view = create_apple_icon("#FF9500", "#C93400")
-        # 字段 - 紫色渐变 (类似 Keynote)
-        self.icon_column = create_apple_icon("#AF52DE", "#8944AB")
+        # 创建表格图标 (网格)
+        def create_table_icon(color, size=16):
+            pixmap = QPixmap(size, size)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.Antialiasing)
+            
+            painter.setPen(QPen(QColor(color), 1.5))
+            painter.setBrush(QBrush(QColor(color).lighter(180)))
+            
+            # 绘制表格边框
+            painter.drawRect(2, 2, size-4, size-4)
+            # 绘制横线
+            painter.drawLine(2, 2 + (size-4)//3, size-2, 2 + (size-4)//3)
+            painter.drawLine(2, 2 + 2*(size-4)//3, size-2, 2 + 2*(size-4)//3)
+            # 绘制竖线
+            painter.drawLine(2 + (size-4)//2, 2, 2 + (size-4)//2, size-2)
+            
+            painter.end()
+            return QIcon(pixmap)
+        
+        # 创建视图图标 (眼睛)
+        def create_view_icon(color, size=16):
+            pixmap = QPixmap(size, size)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.Antialiasing)
+            
+            painter.setPen(QPen(QColor(color), 1.5))
+            painter.setBrush(QBrush(QColor(color).lighter(150)))
+            
+            # 绘制眼睛外轮廓
+            path = QPainterPath()
+            path.moveTo(2, size//2)
+            path.quadTo(size//2, 2, size-2, size//2)
+            path.quadTo(size//2, size-2, 2, size//2)
+            painter.drawPath(path)
+            
+            # 绘制瞳孔
+            painter.setBrush(QBrush(QColor(color)))
+            painter.drawEllipse(size//2-2, size//2-2, 4, 4)
+            
+            painter.end()
+            return QIcon(pixmap)
+        
+        # 创建列图标 (钥匙)
+        def create_column_icon(color, size=16):
+            pixmap = QPixmap(size, size)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.Antialiasing)
+            
+            painter.setPen(QPen(QColor(color), 1.5))
+            painter.setBrush(QBrush(QColor(color).lighter(150)))
+            
+            # 绘制列图标 (简单的矩形+点)
+            painter.drawRect(4, 2, size-8, size-4)
+            painter.setBrush(QBrush(QColor(color)))
+            painter.drawEllipse(size//2-2, size//2-2, 4, 4)
+            
+            painter.end()
+            return QIcon(pixmap)
+        
+        # 创建连接图标 (插头)
+        def create_connection_icon(color, size=16):
+            pixmap = QPixmap(size, size)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.Antialiasing)
+            
+            painter.setPen(QPen(QColor(color), 1.5))
+            painter.setBrush(QBrush(QColor(color).lighter(150)))
+            
+            # 绘制服务器图标
+            painter.drawRect(3, 3, size-6, size//3)
+            painter.drawRect(3, 3 + size//3 + 1, size-6, size//3)
+            painter.drawRect(3, 3 + 2*(size//3 + 1), size-6, size//3)
+            
+            # 绘制指示灯
+            painter.setBrush(QBrush(QColor("#4CAF50")))
+            painter.drawEllipse(5, 5, 3, 3)
+            
+            painter.end()
+            return QIcon(pixmap)
+        
+        # 数据库 - 蓝色
+        self.icon_database = create_database_icon("#2196F3")
+        # 系统数据库 - 灰色
+        self.icon_database_sys = create_database_icon("#9E9E9E")
+        # 表 - 绿色
+        self.icon_table = create_table_icon("#4CAF50")
+        # 视图 - 橙色
+        self.icon_view = create_view_icon("#FF9800")
+        # 字段 - 紫色
+        self.icon_column = create_column_icon("#9C27B0")
+        # 连接 - 深蓝
+        self.icon_connection = create_connection_icon("#1976D2")
 
     def init_ui(self):
         self.setWindowTitle("DataMaster - SQL 编辑器")
-        self.resize(1200, 800)
+        self.resize(1400, 900)
+        
+        # 应用现代化样式表
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #f5f5f5;
+            }
+            QToolBar {
+                background-color: #ffffff;
+                border-bottom: 1px solid #e0e0e0;
+                spacing: 3px;
+                padding: 4px;
+            }
+            QToolBar QToolButton {
+                background-color: transparent;
+                border: 1px solid transparent;
+                border-radius: 4px;
+                padding: 5px 10px;
+                margin: 2px;
+            }
+            QToolBar QToolButton:hover {
+                background-color: #e8e8e8;
+                border: 1px solid #d0d0d0;
+            }
+            QToolBar QToolButton:pressed {
+                background-color: #d0d0d0;
+            }
+            QTreeWidget {
+                background-color: #ffffff;
+                border: 1px solid #e0e0e0;
+                border-radius: 4px;
+                padding: 5px;
+            }
+            QTreeWidget::item {
+                padding: 4px;
+                border-radius: 3px;
+            }
+            QTreeWidget::item:hover {
+                background-color: #f0f0f0;
+            }
+            QTreeWidget::item:selected {
+                background-color: #0078d4;
+                color: white;
+            }
+            QTableWidget {
+                background-color: #ffffff;
+                gridline-color: #e0e0e0;
+                border: 1px solid #d0d0d0;
+                selection-background-color: #cce8ff;
+                selection-color: #000000;
+            }
+            QTableWidget::item {
+                padding: 5px;
+                border-bottom: 1px solid #f0f0f0;
+            }
+            QTableWidget::item:selected {
+                background-color: #cce8ff;
+            }
+            QHeaderView::section {
+                background-color: #f8f8f8;
+                padding: 6px;
+                border: none;
+                border-right: 1px solid #e0e0e0;
+                border-bottom: 1px solid #d0d0d0;
+                font-weight: bold;
+                color: #333333;
+            }
+            QHeaderView::section:hover {
+                background-color: #e8e8e8;
+            }
+            QTabWidget::pane {
+                border: 1px solid #d0d0d0;
+                background-color: #ffffff;
+                border-radius: 4px;
+            }
+            QTabBar::tab {
+                background-color: #f0f0f0;
+                border: 1px solid #d0d0d0;
+                border-bottom: none;
+                padding: 8px 16px;
+                margin-right: 2px;
+                border-top-left-radius: 4px;
+                border-top-right-radius: 4px;
+            }
+            QTabBar::tab:selected {
+                background-color: #ffffff;
+                border-bottom: 2px solid #0078d4;
+            }
+            QTabBar::tab:hover:!selected {
+                background-color: #e8e8e8;
+            }
+            QPushButton {
+                background-color: #0078d4;
+                color: white;
+                border: none;
+                border-radius: 4px;
+                padding: 6px 16px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: #005a9e;
+            }
+            QPushButton:pressed {
+                background-color: #004578;
+            }
+            QPushButton:disabled {
+                background-color: #cccccc;
+                color: #888888;
+            }
+            QLineEdit, QTextEdit, QPlainTextEdit {
+                background-color: #ffffff;
+                border: 1px solid #d0d0d0;
+                border-radius: 4px;
+                padding: 5px;
+            }
+            QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
+                border: 2px solid #0078d4;
+            }
+            QStatusBar {
+                background-color: #f8f8f8;
+                border-top: 1px solid #e0e0e0;
+            }
+        """)
         
         # 设置窗口图标
         icon_path = Path(__file__).parent.parent.parent / "resources" / "icon.svg"
@@ -1662,23 +1894,11 @@ class MainWindow(QMainWindow):
         for name, config in self.connections.items():
             item = QTreeWidgetItem(self.conn_tree)
             
-            # 根据数据库类型显示不同的图标
-            db_type = config.get('type', 'MySQL')
-            if db_type == 'MySQL':
-                icon = "🔌"  # 连接图标
-            elif db_type == 'StarRocks':
-                icon = "⭐"  # 星形
-            elif db_type == 'SQLite':
-                icon = "💾"  # 磁盘
-            elif db_type == 'DuckDB':
-                icon = "🦆"  # 鸭子
-            else:
-                icon = "🔌"
+            # 设置连接图标
+            item.setIcon(0, self.icon_connection)
             
-            # 显示名称
-            display_name = f"{icon} {name}"
-            
-            item.setText(0, display_name)
+            # 显示名称（不再使用 emoji）
+            item.setText(0, name)
             item.setData(0, Qt.UserRole, {'type': 'connection', 'name': name})
             
             # 设置连接节点样式
