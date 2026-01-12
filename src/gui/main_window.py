@@ -50,6 +50,7 @@ from core.file_exporter import FileExporter
 from core.ai_sql_generator import AISQLGenerator
 from core.config_manager import ConfigManager
 from core.cross_db_executor import CrossDBSQLExecutor
+from core.db_exporter import DatabaseExporter
 from gui.ai_config_dialog import AIConfigDialog
 from gui.cross_db_dialog import CrossDBTransferDialog
 from gui.file_import_dialog import FileImportDialog
@@ -1008,14 +1009,33 @@ class MainWindow(QMainWindow):
         self.active_connectors = {}  # {name: connector} - 支持多连接
         self.ai_generator = None
         self.find_replace_dialog = None  # 查找替换对话框
-        
+
         # 初始化图标
         self.init_icons()
-        
+
         self.init_ui()
         self.load_connections()
         self.load_snippets()
         self.init_ai_generator()
+
+    @staticmethod
+    def escape_identifier(name: str) -> str:
+        """
+        转义 SQL 标识符（表名、列名等）为反引号格式
+        处理包含特殊字符（如连字符、空格等）的标识符
+
+        Args:
+            name: 标识符名称
+
+        Returns:
+            转义后的标识符
+        """
+        # 如果已经包含反引号，直接返回
+        if name.startswith('`') and name.endswith('`'):
+            return name
+        # 转义标识符中的反引号（将 ` 替换为 ``）
+        escaped = name.replace('`', '``')
+        return f"`{escaped}`"
     
     def init_icons(self):
         """初始化图标 - SQLiteStudio 风格"""
@@ -1977,7 +1997,8 @@ class MainWindow(QMainWindow):
                 
                 # DuckDB 的表/视图直接使用表名，不需要三段式引用
                 if is_duckdb:
-                    query = f"SELECT * FROM {table_name} LIMIT 100;"
+                    escaped_table = self.escape_identifier(table_name)
+                    query = f"SELECT * FROM {escaped_table} LIMIT 100;"
                     current_tab = self.query_tabs.currentWidget()
                     if current_tab and hasattr(current_tab, 'sql_editor'):
                         current_tab.sql_editor.setPlainText(query)
@@ -2022,9 +2043,12 @@ class MainWindow(QMainWindow):
                 
                 # 构建完整的三段式引用
                 if conn_name and db_name:
-                    full_table_name = f"{conn_name}.{db_name}.{table_name}"
+                    full_table_name = f"{self.escape_identifier(conn_name)}.{self.escape_identifier(db_name)}.{self.escape_identifier(table_name)}"
                 elif conn_name:
-                    full_table_name = f"{conn_name}.{table_name}"
+                    full_table_name = f"{self.escape_identifier(conn_name)}.{self.escape_identifier(table_name)}"
+                else:
+                    # 没有找到连接名，直接转义表名
+                    full_table_name = self.escape_identifier(table_name)
 
                 query = f"SELECT * FROM {full_table_name} LIMIT 100;"
                 # 获取当前活动的查询标签页
@@ -2553,21 +2577,33 @@ class MainWindow(QMainWindow):
         """显示数据库节点的右键菜单"""
         db_name = data.get('name')
         connection_name = data.get('connection')
-        
+
         menu = QMenu()
-        
+
         # 使用此数据库
         use_action = QAction(f"使用数据库 '{db_name}'", self)
         use_action.triggered.connect(lambda: self.use_database(connection_name, db_name))
         menu.addAction(use_action)
-        
+
         menu.addSeparator()
-        
+
         # 查看数据库信息
         info_action = QAction("查看数据库信息", self)
         info_action.triggered.connect(lambda: self.show_database_info(db_name))
         menu.addAction(info_action)
-        
+
+        menu.addSeparator()
+
+        # 导出数据库结构
+        export_schema_action = QAction("导出数据库结构", self)
+        export_schema_action.triggered.connect(lambda: self.export_database_schema(connection_name, db_name))
+        menu.addAction(export_schema_action)
+
+        # 导出数据库结构和数据
+        export_all_action = QAction("导出数据库结构和数据", self)
+        export_all_action.triggered.connect(lambda: self.export_database_schema_and_data(connection_name, db_name))
+        menu.addAction(export_all_action)
+
         menu.exec_(self.conn_tree.mapToGlobal(pos))
     
     def use_database(self, connection_name, db_name):
@@ -2611,18 +2647,120 @@ class MainWindow(QMainWindow):
     def show_database_info(self, db_name):
         """显示数据库信息"""
         sql = f"""
-SELECT 
+SELECT
     TABLE_SCHEMA as '数据库',
     COUNT(*) as '表数量',
     SUM(TABLE_ROWS) as '总行数',
     SUM(DATA_LENGTH + INDEX_LENGTH) as '总大小(字节)'
-FROM information_schema.TABLES 
+FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = '{db_name}'
 GROUP BY TABLE_SCHEMA;
 """
         self.sql_editor.setPlainText(sql)
         self.execute_queries()
-    
+
+    def export_database_schema(self, connection_name: str, db_name: str):
+        """导出数据库结构（DDL）"""
+        if connection_name not in self.active_connectors:
+            QMessageBox.warning(self, "警告", f"连接 '{connection_name}' 未激活")
+            return
+
+        # 选择保存文件
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        default_filename = f"{db_name}_schema_{timestamp}.sql"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "导出数据库结构",
+            default_filename,
+            "SQL 文件 (*.sql);;所有文件 (*)"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            connector = self.active_connectors[connection_name]
+            exporter = DatabaseExporter(connector)
+
+            # 显示进度提示
+            self.status_bar.showMessage(f"正在导出数据库结构: {db_name}...")
+            QApplication.processEvents()
+
+            # 导出结构
+            sql_content = exporter.export_schema(db_name, include_drop=True)
+
+            # 保存到文件
+            if exporter.save_to_file(sql_content, file_path):
+                QMessageBox.information(
+                    self,
+                    "导出成功",
+                    f"数据库结构已成功导出到:\n{file_path}"
+                )
+                self.status_bar.showMessage(f"✓ 数据库结构导出成功: {file_path}")
+            else:
+                QMessageBox.critical(self, "错误", "保存文件失败")
+
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"导出数据库结构失败:\n{str(e)}")
+            self.status_bar.showMessage(f"✗ 导出失败: {str(e)}")
+
+    def export_database_schema_and_data(self, connection_name: str, db_name: str):
+        """导出数据库结构和数据（DDL + DML）"""
+        if connection_name not in self.active_connectors:
+            QMessageBox.warning(self, "警告", f"连接 '{connection_name}' 未激活")
+            return
+
+        # 确认操作
+        reply = QMessageBox.question(
+            self,
+            "确认导出",
+            f"确定要导出数据库 '{db_name}' 的结构和数据吗？\n\n"
+            f"注意：如果数据库包含大量数据，这可能需要较长时间。",
+            QMessageBox.Yes | QMessageBox.No
+        )
+
+        if reply != QMessageBox.Yes:
+            return
+
+        # 选择保存文件
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        default_filename = f"{db_name}_full_{timestamp}.sql"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "导出数据库结构和数据",
+            default_filename,
+            "SQL 文件 (*.sql);;所有文件 (*)"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            connector = self.active_connectors[connection_name]
+            exporter = DatabaseExporter(connector)
+
+            # 显示进度提示
+            self.status_bar.showMessage(f"正在导出数据库结构和数据: {db_name}...")
+            QApplication.processEvents()
+
+            # 导出结构和数据
+            sql_content = exporter.export_schema_and_data(db_name, batch_size=500)
+
+            # 保存到文件
+            if exporter.save_to_file(sql_content, file_path):
+                QMessageBox.information(
+                    self,
+                    "导出成功",
+                    f"数据库结构和数据已成功导出到:\n{file_path}"
+                )
+                self.status_bar.showMessage(f"✓ 数据库结构和数据导出成功: {file_path}")
+            else:
+                QMessageBox.critical(self, "错误", "保存文件失败")
+
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"导出数据库结构和数据失败:\n{str(e)}")
+            self.status_bar.showMessage(f"✗ 导出失败: {str(e)}")
+
     def show_table_context_menu(self, pos, item, data):
         """显示表/视图的右键菜单"""
         table_name = data.get('name')
@@ -2749,10 +2887,11 @@ GROUP BY TABLE_SCHEMA;
     
     def query_table_data(self, table_name):
         """查询表数据（前100行）"""
-        sql = f"SELECT * FROM {table_name} LIMIT 100"
+        escaped_table = self.escape_identifier(table_name)
+        sql = f"SELECT * FROM {escaped_table} LIMIT 100"
         self.sql_editor.setPlainText(sql)
         self.execute_queries()
-    
+
     def query_table_all(self, table_name):
         """查询表全部数据"""
         reply = QMessageBox.question(
@@ -2761,7 +2900,8 @@ GROUP BY TABLE_SCHEMA;
             QMessageBox.Yes | QMessageBox.No
         )
         if reply == QMessageBox.Yes:
-            sql = f"SELECT * FROM {table_name}"
+            escaped_table = self.escape_identifier(table_name)
+            sql = f"SELECT * FROM {escaped_table}"
             self.sql_editor.setPlainText(sql)
             self.execute_queries()
     
@@ -2770,35 +2910,37 @@ GROUP BY TABLE_SCHEMA;
         if not self.current_connector:
             QMessageBox.warning(self, "警告", "请先连接数据库")
             return
-        
+
         # 根据数据库类型使用不同的查询
         db_type = "MySQL"
         if hasattr(self.current_connector, 'get_database_type'):
             db_type = self.current_connector.get_database_type()
-        
+
+        escaped_table = self.escape_identifier(table_name)
         if db_type in ['MySQL', 'StarRocks']:
-            sql = f"DESC {table_name}"
+            sql = f"DESC {escaped_table}"
         elif db_type == 'SQLite':
-            sql = f"PRAGMA table_info({table_name})"
+            sql = f"PRAGMA table_info({escaped_table})"
         elif db_type == 'DuckDB':
-            sql = f"DESCRIBE {table_name}"
+            sql = f"DESCRIBE {escaped_table}"
         else:
-            sql = f"DESC {table_name}"
-        
+            sql = f"DESC {escaped_table}"
+
         self.sql_editor.setPlainText(sql)
         self.execute_queries()
-    
+
     def export_table_data(self, table_name):
         """导出表数据"""
         # 先查询数据
         if not self.current_connector or not self.current_connector.is_connected():
             QMessageBox.warning(self, "警告", "请先连接数据库")
             return
-        
+
         try:
             conn = self.current_connector.get_connection()
             cursor = conn.cursor()
-            cursor.execute(f"SELECT * FROM {table_name}")
+            escaped_table = self.escape_identifier(table_name)
+            cursor.execute(f"SELECT * FROM {escaped_table}")
             
             columns = [desc[0] for desc in cursor.description]
             rows = cursor.fetchall()
@@ -2841,13 +2983,14 @@ GROUP BY TABLE_SCHEMA;
         clipboard = QApplication.clipboard()
         clipboard.setText(table_name)
         self.status_bar.showMessage(f"✓ 已复制表名: {table_name}")
-    
+
     def generate_select_sql(self, table_name):
         """生成 SELECT 语句"""
-        sql = f"SELECT * FROM {table_name} LIMIT 100;"
+        escaped_table = self.escape_identifier(table_name)
+        sql = f"SELECT * FROM {escaped_table} LIMIT 100;"
         self.sql_editor.setPlainText(sql)
         self.status_bar.showMessage(f"✓ 已生成 SELECT 语句")
-    
+
     def truncate_table(self, table_name):
         """清空表数据"""
         reply = QMessageBox.question(
@@ -2855,13 +2998,14 @@ GROUP BY TABLE_SCHEMA;
             f"确定要清空表 '{table_name}' 的所有数据吗？\n此操作不可恢复！",
             QMessageBox.Yes | QMessageBox.No
         )
-        
+
         if reply == QMessageBox.Yes:
             # 执行 TRUNCATE 并验证结果
-            sql = f"TRUNCATE TABLE {table_name};\nSELECT * FROM {table_name} LIMIT 10;"
+            escaped_table = self.escape_identifier(table_name)
+            sql = f"TRUNCATE TABLE {escaped_table};\nSELECT * FROM {escaped_table} LIMIT 10;"
             self.sql_editor.setPlainText(sql)
             self.execute_queries()
-    
+
     def drop_table(self, table_name):
         """删除表"""
         reply = QMessageBox.question(
@@ -2869,9 +3013,10 @@ GROUP BY TABLE_SCHEMA;
             f"确定要删除表 '{table_name}' 吗？\n此操作不可恢复！",
             QMessageBox.Yes | QMessageBox.No
         )
-        
+
         if reply == QMessageBox.Yes:
-            sql = f"DROP TABLE {table_name}"
+            escaped_table = self.escape_identifier(table_name)
+            sql = f"DROP TABLE {escaped_table}"
             self.sql_editor.setPlainText(sql)
             self.execute_queries()
 

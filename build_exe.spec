@@ -3,6 +3,15 @@
 DataTool PyInstaller 配置文件
 使用方法: pyinstaller build_exe.spec
 """
+import os
+import sys
+
+# Remove Git from PATH to avoid OpenSSL conflicts
+new_path = [p for p in os.environ.get('PATH', '').split(os.pathsep) if 'Git' not in p]
+os.environ['PATH'] = os.pathsep.join(new_path)
+
+# Set OpenSSL environment variable
+os.environ['CRYPTOGRAPHY_OPENSSL_NO_LEGACY'] = '1'
 
 block_cipher = None
 

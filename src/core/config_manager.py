@@ -14,15 +14,23 @@ class ConfigManager:
     def __init__(self, db_path: str = None):
         """
         初始化配置管理器
-        
+
         Args:
-            db_path: 数据库文件路径，默认为 config/metadata.db
+            db_path: 数据库文件路径，默认为用户 AppData 目录
         """
         if db_path is None:
-            config_dir = Path(__file__).parent.parent.parent / "config"
-            config_dir.mkdir(exist_ok=True)
+            # 使用用户 AppData 目录，确保配置在程序关闭后仍然保留
+            # PyInstaller 打包后，程序内部路径是临时的，不能用于存储配置
+            import os
+            if os.name == 'nt':  # Windows
+                appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
+                config_dir = Path(appdata) / 'DataTool'
+            else:  # macOS/Linux
+                config_dir = Path.home() / '.datatool'
+
+            config_dir.mkdir(parents=True, exist_ok=True)
             db_path = config_dir / "metadata.db"
-        
+
         self.db_path = str(db_path)
         self._init_database()
     

@@ -1,9 +1,15 @@
 """
-PyInstaller runtime hook for DuckDB
+PyInstaller runtime hook for DuckDB and OpenSSL
 Fixes importlib.metadata.version() call in DuckDB
+Fixes OpenSSL 3.0 legacy provider issue
 """
 import sys
+import os
 import importlib.metadata as _metadata
+
+# Fix OpenSSL 3.0 legacy provider issue for cryptography
+# Set this before importing cryptography
+os.environ['CRYPTOGRAPHY_OPENSSL_NO_LEGACY'] = '1'
 
 # Save the original version function
 _original_version = _metadata.version
