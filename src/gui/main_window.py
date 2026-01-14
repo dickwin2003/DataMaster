@@ -55,6 +55,7 @@ from gui.ai_config_dialog import AIConfigDialog
 from gui.cross_db_dialog import CrossDBTransferDialog
 from gui.file_import_dialog import FileImportDialog
 from gui.query_tab import QueryTab
+from i18n.language_manager import LanguageManager
 
 
 # ==================== 带行号的 SQL 编辑器 ====================
@@ -162,11 +163,17 @@ class ConnectionDialog(QDialog):
 
     def __init__(self, parent=None, connection_data=None):
         super().__init__(parent)
+        self.main_window = parent if hasattr(parent, 'tr') else None
         self.connection_data = connection_data or {}
         self.init_ui()
 
+    def tr(self, key, *args):
+        if self.main_window:
+            return self.main_window.tr(key, *args)
+        return key
+
     def init_ui(self):
-        self.setWindowTitle("连接配置")
+        self.setWindowTitle(self.tr('dialog_connection_config'))
         self.setModal(True)
         self.resize(400, 350)
 
@@ -174,7 +181,7 @@ class ConnectionDialog(QDialog):
 
         # 连接名称
         self.name_input = QLineEdit(self.connection_data.get('name', ''))
-        layout.addRow("连接名称:", self.name_input)
+        layout.addRow(self.tr('conn_name_label'), self.name_input)
 
         # 数据库类型
         self.db_type_combo = QComboBox()
@@ -182,45 +189,45 @@ class ConnectionDialog(QDialog):
         current_type = self.connection_data.get('db_type', 'MySQL')
         self.db_type_combo.setCurrentText(current_type)
         self.db_type_combo.currentTextChanged.connect(self.on_db_type_changed)
-        layout.addRow("数据库类型:", self.db_type_combo)
+        layout.addRow(self.tr('conn_db_type_label'), self.db_type_combo)
 
         # 主机（仅网络数据库）
-        self.host_label = QLabel("主机:")
+        self.host_label = QLabel(self.tr('conn_host_label'))
         self.host_input = QLineEdit(self.connection_data.get('host', 'localhost'))
         layout.addRow(self.host_label, self.host_input)
 
         # 端口（仅网络数据库）
-        self.port_label = QLabel("端口:")
+        self.port_label = QLabel(self.tr('conn_port_label'))
         self.port_input = QLineEdit(str(self.connection_data.get('port', 3306)))
         layout.addRow(self.port_label, self.port_input)
 
         # 用户名（仅网络数据库）
-        self.user_label = QLabel("用户名:")
+        self.user_label = QLabel(self.tr('conn_user_label'))
         self.user_input = QLineEdit(self.connection_data.get('user', ''))
         layout.addRow(self.user_label, self.user_input)
 
         # 密码（仅网络数据库）
-        self.password_label = QLabel("密码:")
+        self.password_label = QLabel(self.tr('conn_password_label'))
         self.password_input = QLineEdit(self.connection_data.get('password', ''))
         self.password_input.setEchoMode(QLineEdit.Password)
         layout.addRow(self.password_label, self.password_input)
 
         # 数据库名称/文件路径
-        self.database_label = QLabel("数据库:")
+        self.database_label = QLabel(self.tr('conn_database_label'))
         self.database_input = QLineEdit(self.connection_data.get('database', ''))
         layout.addRow(self.database_label, self.database_input)
         
         # 文件浏览按钮（仅文件数据库）
-        self.browse_label = QLabel("数据库文件:")
-        self.browse_btn = QPushButton("浏览...")
+        self.browse_label = QLabel(self.tr('conn_browse_file_label'))
+        self.browse_btn = QPushButton(self.tr('browse'))
         self.browse_btn.clicked.connect(self.browse_file)
         layout.addRow(self.browse_label, self.browse_btn)
 
         # 按钮
         buttons = QHBoxLayout()
-        ok_btn = QPushButton("确定")
+        ok_btn = QPushButton(self.tr('ok'))
         ok_btn.clicked.connect(self.accept)
-        cancel_btn = QPushButton("取消")
+        cancel_btn = QPushButton(self.tr('cancel'))
         cancel_btn.clicked.connect(self.reject)
         buttons.addWidget(ok_btn)
         buttons.addWidget(cancel_btn)
@@ -253,14 +260,14 @@ class ConnectionDialog(QDialog):
         
         # 更新数据库字段标签和提示
         if is_file_db:
-            self.database_label.setText("数据库路径:")
+            self.database_label.setText(self.tr('conn_database_path_label'))
             if db_type == "DuckDB":
-                self.database_input.setPlaceholderText("输入 :memory: 使用内存数据库，或指定 .duckdb 文件路径")
+                self.database_input.setPlaceholderText(self.tr('conn_duckdb_path_placeholder'))
             else:
-                self.database_input.setPlaceholderText("选择数据库文件路径")
+                self.database_input.setPlaceholderText(self.tr('conn_file_path_placeholder'))
         else:
-            self.database_label.setText("数据库 (可选):")
-            self.database_input.setPlaceholderText("留空则连接后显示所有数据库")
+            self.database_label.setText(self.tr('conn_database_optional_label'))
+            self.database_input.setPlaceholderText(self.tr('conn_database_optional_placeholder'))
         
         # 更新默认端口
         if db_type == "MySQL":
@@ -275,13 +282,12 @@ class ConnectionDialog(QDialog):
         db_type = self.db_type_combo.currentText()
         if db_type == "SQLite":
             file_path, _ = QFileDialog.getOpenFileName(
-                self, "选择 SQLite 数据库文件", "", "SQLite 数据库 (*.db *.sqlite *.sqlite3);;所有文件 (*)"
+                self, self.tr('file_dialog_select_sqlite'), "", self.tr('file_filter_sqlite')
             )
         elif db_type == "DuckDB":
             # 提示用户选择或创建 DuckDB 数据库文件
             file_path, _ = QFileDialog.getSaveFileName(
-                self, "选择或创建 DuckDB 数据库文件 (不是 Excel 文件!)", "", 
-                "DuckDB 数据库 (*.duckdb);;所有文件 (*)"
+                self, self.tr('file_dialog_select_duckdb'), "", self.tr('file_filter_duckdb')
             )
         else:
             return
@@ -318,19 +324,54 @@ class FindReplaceDialog(QWidget):
         super().__init__(parent)
         self.editor = editor
         self.last_match_pos = -1
+        self.main_window = parent if hasattr(parent, 'tr') else None
+        self.find_label = None
+        self.replace_label = None
+        self.find_next_btn = None
+        self.find_prev_btn = None
+        self.replace_btn = None
+        self.replace_all_btn = None
+        self.close_btn = None
         self.init_ui()
         
         # 设置为工具窗口样式
         self.setWindowFlags(Qt.Tool | Qt.WindowStaysOnTopHint)
+
+    def tr(self, key, *args):
+        if self.main_window:
+            return self.main_window.tr(key, *args)
+        return key
+
+    def apply_translations(self):
+        self.setWindowTitle(self.tr('find_replace_title'))
+        if self.find_label:
+            self.find_label.setText(self.tr('find_label'))
+        if self.replace_label:
+            self.replace_label.setText(self.tr('replace_label'))
+        if self.case_sensitive_cb:
+            self.case_sensitive_cb.setText(self.tr('case_sensitive'))
+        if self.whole_word_cb:
+            self.whole_word_cb.setText(self.tr('whole_word'))
+        if self.find_next_btn:
+            self.find_next_btn.setText(self.tr('find_next'))
+        if self.find_prev_btn:
+            self.find_prev_btn.setText(self.tr('find_previous'))
+        if self.replace_btn:
+            self.replace_btn.setText(self.tr('replace_btn'))
+        if self.replace_all_btn:
+            self.replace_all_btn.setText(self.tr('replace_all'))
+        if self.close_btn:
+            self.close_btn.setText(self.tr('close'))
     
     def init_ui(self):
-        self.setWindowTitle("查找和替换")
+        self.setWindowTitle(self.tr('find_replace_title'))
         layout = QVBoxLayout()
         layout.setContentsMargins(10, 10, 10, 10)
         
         # 查找区域
         find_layout = QHBoxLayout()
-        find_layout.addWidget(QLabel("查找:"))
+        self.find_label = QLabel(self.tr('find_label'))
+        find_layout.addWidget(self.find_label)
         self.find_input = QLineEdit()
         self.find_input.setMinimumWidth(300)
         self.find_input.returnPressed.connect(self.find_next)
@@ -339,7 +380,8 @@ class FindReplaceDialog(QWidget):
         
         # 替换区域
         replace_layout = QHBoxLayout()
-        replace_layout.addWidget(QLabel("替换:"))
+        self.replace_label = QLabel(self.tr('replace_label'))
+        replace_layout.addWidget(self.replace_label)
         self.replace_input = QLineEdit()
         self.replace_input.setMinimumWidth(300)
         replace_layout.addWidget(self.replace_input)
@@ -347,8 +389,8 @@ class FindReplaceDialog(QWidget):
         
         # 选项
         options_layout = QHBoxLayout()
-        self.case_sensitive_cb = QCheckBox("区分大小写")
-        self.whole_word_cb = QCheckBox("全字匹配")
+        self.case_sensitive_cb = QCheckBox(self.tr('case_sensitive'))
+        self.whole_word_cb = QCheckBox(self.tr('whole_word'))
         options_layout.addWidget(self.case_sensitive_cb)
         options_layout.addWidget(self.whole_word_cb)
         options_layout.addStretch()
@@ -357,25 +399,25 @@ class FindReplaceDialog(QWidget):
         # 按钮区域
         button_layout = QHBoxLayout()
         
-        find_next_btn = QPushButton("查找下一个")
-        find_next_btn.clicked.connect(self.find_next)
-        button_layout.addWidget(find_next_btn)
+        self.find_next_btn = QPushButton(self.tr('find_next'))
+        self.find_next_btn.clicked.connect(self.find_next)
+        button_layout.addWidget(self.find_next_btn)
         
-        find_prev_btn = QPushButton("查找上一个")
-        find_prev_btn.clicked.connect(self.find_previous)
-        button_layout.addWidget(find_prev_btn)
+        self.find_prev_btn = QPushButton(self.tr('find_previous'))
+        self.find_prev_btn.clicked.connect(self.find_previous)
+        button_layout.addWidget(self.find_prev_btn)
         
-        replace_btn = QPushButton("替换")
-        replace_btn.clicked.connect(self.replace_current)
-        button_layout.addWidget(replace_btn)
+        self.replace_btn = QPushButton(self.tr('replace_btn'))
+        self.replace_btn.clicked.connect(self.replace_current)
+        button_layout.addWidget(self.replace_btn)
         
-        replace_all_btn = QPushButton("全部替换")
-        replace_all_btn.clicked.connect(self.replace_all)
-        button_layout.addWidget(replace_all_btn)
+        self.replace_all_btn = QPushButton(self.tr('replace_all'))
+        self.replace_all_btn.clicked.connect(self.replace_all)
+        button_layout.addWidget(self.replace_all_btn)
         
-        close_btn = QPushButton("关闭")
-        close_btn.clicked.connect(self.close)
-        button_layout.addWidget(close_btn)
+        self.close_btn = QPushButton(self.tr('close'))
+        self.close_btn.clicked.connect(self.close)
+        button_layout.addWidget(self.close_btn)
         
         layout.addLayout(button_layout)
         
@@ -407,7 +449,7 @@ class FindReplaceDialog(QWidget):
         
         search_text = self.find_input.text()
         if not search_text:
-            self.status_label.setText("请输入查找内容")
+            self.status_label.setText(self.tr('msg_enter_search'))
             return
         
         # 设置查找选项
@@ -425,10 +467,10 @@ class FindReplaceDialog(QWidget):
             # 如果没找到，从头开始查找
             found_cursor = self.editor.document().find(search_text, 0, flags)
             if found_cursor.isNull():
-                self.status_label.setText(f"未找到 '{search_text}'")
+                self.status_label.setText(self.tr('msg_not_found', search_text))
                 return
             else:
-                self.status_label.setText("已到达文档末尾，从头开始")
+                self.status_label.setText(self.tr('msg_reached_end_restart'))
         else:
             self.status_label.setText("")
         
@@ -443,7 +485,7 @@ class FindReplaceDialog(QWidget):
         
         search_text = self.find_input.text()
         if not search_text:
-            self.status_label.setText("请输入查找内容")
+            self.status_label.setText(self.tr('msg_enter_search'))
             return
         
         # 设置查找选项
@@ -463,10 +505,10 @@ class FindReplaceDialog(QWidget):
             cursor.movePosition(cursor.End)
             found_cursor = self.editor.document().find(search_text, cursor, flags)
             if found_cursor.isNull():
-                self.status_label.setText(f"未找到 '{search_text}'")
+                self.status_label.setText(self.tr('msg_not_found', search_text))
                 return
             else:
-                self.status_label.setText("已到达文档开头，从末尾开始")
+                self.status_label.setText(self.tr('msg_reached_start_restart'))
         else:
             self.status_label.setText("")
         
@@ -483,17 +525,17 @@ class FindReplaceDialog(QWidget):
         replace_text = self.replace_input.text()
         
         if not search_text:
-            self.status_label.setText("请输入查找内容")
+            self.status_label.setText(self.tr('msg_enter_search'))
             return
         
         cursor = self.editor.textCursor()
         if cursor.hasSelection() and cursor.selectedText() == search_text:
             cursor.insertText(replace_text)
-            self.status_label.setText("已替换 1 处")
+            self.status_label.setText(self.tr('msg_replaced_one'))
             # 查找下一个
             self.find_next()
         else:
-            self.status_label.setText("请先查找要替换的文本")
+            self.status_label.setText(self.tr('msg_select_to_replace'))
     
     def replace_all(self):
         """替换所有匹配项"""
@@ -504,7 +546,7 @@ class FindReplaceDialog(QWidget):
         replace_text = self.replace_input.text()
         
         if not search_text:
-            self.status_label.setText("请输入查找内容")
+            self.status_label.setText(self.tr('msg_enter_search'))
             return
         
         # 设置查找选项
@@ -529,9 +571,9 @@ class FindReplaceDialog(QWidget):
         cursor.endEditBlock()
         
         if count > 0:
-            self.status_label.setText(f"已替换 {count} 处")
+            self.status_label.setText(self.tr('msg_replaced_n', count))
         else:
-            self.status_label.setText(f"未找到 '{search_text}'")
+            self.status_label.setText(self.tr('msg_not_found', search_text))
     
     def highlight_all_matches(self, search_text, flags):
         """高亮显示所有匹配项"""
@@ -569,12 +611,22 @@ class ManageSnippetsDialog(QDialog):
     
     def __init__(self, parent=None, config_manager=None):
         super().__init__(parent)
+        self.main_window = parent if hasattr(parent, 'tr') else None
         self.config_manager = config_manager
+        self.snippet_table = None
+        self.add_btn = None
+        self.delete_btn = None
+        self.close_btn = None
         self.init_ui()
         self.load_snippets()
+
+    def tr(self, key, *args):
+        if self.main_window:
+            return self.main_window.tr(key, *args)
+        return key
     
     def init_ui(self):
-        self.setWindowTitle("管理常用片段")
+        self.setWindowTitle(self.tr('snippets_manage_title'))
         self.setModal(True)
         self.resize(700, 500)
         
@@ -585,7 +637,12 @@ class ManageSnippetsDialog(QDialog):
         
         self.snippet_table = QTableWidget()
         self.snippet_table.setColumnCount(4)
-        self.snippet_table.setHorizontalHeaderLabels(["名称", "内容", "描述", "分类"])
+        self.snippet_table.setHorizontalHeaderLabels([
+            self.tr('snippet_col_name'),
+            self.tr('snippet_col_content'),
+            self.tr('snippet_col_description'),
+            self.tr('snippet_col_category'),
+        ])
         self.snippet_table.horizontalHeader().setStretchLastSection(False)
         self.snippet_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.snippet_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
@@ -595,14 +652,18 @@ class ManageSnippetsDialog(QDialog):
         
         # 右侧按钮
         btn_layout = QVBoxLayout()
-        
-        add_btn = QPushButton("➕ 添加")
-        add_btn.clicked.connect(self.add_snippet)
-        btn_layout.addWidget(add_btn)
-        
-        delete_btn = QPushButton("🗑 删除")
-        delete_btn.clicked.connect(self.delete_snippet)
-        btn_layout.addWidget(delete_btn)
+
+        self.add_btn = QPushButton("➕ " + self.tr('add'))
+        self.add_btn.clicked.connect(self.add_snippet)
+        btn_layout.addWidget(self.add_btn)
+
+        self.edit_btn = QPushButton("✏ " + self.tr('edit'))
+        self.edit_btn.clicked.connect(self.edit_snippet)
+        btn_layout.addWidget(self.edit_btn)
+
+        self.delete_btn = QPushButton("🗑 " + self.tr('delete'))
+        self.delete_btn.clicked.connect(self.delete_snippet)
+        btn_layout.addWidget(self.delete_btn)
         
         btn_layout.addStretch()
         
@@ -610,11 +671,29 @@ class ManageSnippetsDialog(QDialog):
         layout.addLayout(list_layout)
         
         # 关闭按钮
-        close_btn = QPushButton("关闭")
-        close_btn.clicked.connect(self.accept)
-        layout.addWidget(close_btn)
+        self.close_btn = QPushButton(self.tr('close'))
+        self.close_btn.clicked.connect(self.accept)
+        layout.addWidget(self.close_btn)
         
         self.setLayout(layout)
+
+    def apply_translations(self):
+        self.setWindowTitle(self.tr('snippets_manage_title'))
+        if self.snippet_table:
+            self.snippet_table.setHorizontalHeaderLabels([
+                self.tr('snippet_col_name'),
+                self.tr('snippet_col_content'),
+                self.tr('snippet_col_description'),
+                self.tr('snippet_col_category'),
+            ])
+        if self.add_btn:
+            self.add_btn.setText("➕ " + self.tr('add'))
+        if self.edit_btn:
+            self.edit_btn.setText("✏ " + self.tr('edit'))
+        if self.delete_btn:
+            self.delete_btn.setText("🗑 " + self.tr('delete'))
+        if self.close_btn:
+            self.close_btn.setText(self.tr('close'))
     
     def load_snippets(self):
         """加载片段列表"""
@@ -640,23 +719,24 @@ class ManageSnippetsDialog(QDialog):
             )
             if success:
                 self.load_snippets()
-                self.status_bar.showMessage("✓ 片段已添加")
+                if self.main_window and hasattr(self.main_window, 'status_bar') and self.main_window.status_bar:
+                    self.main_window.status_bar.showMessage(self.tr('msg_snippet_added'))
             else:
-                QMessageBox.critical(self, "错误", "添加片段失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_snippet_add_failed'))
     
     def delete_snippet(self):
         """删除选中的片段"""
         current_row = self.snippet_table.currentRow()
         if current_row < 0:
-            QMessageBox.warning(self, "警告", "请先选择要删除的片段")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_select_snippet_to_delete'))
             return
         
         snippet_id = self.snippet_table.item(current_row, 0).data(Qt.UserRole)
         snippet_name = self.snippet_table.item(current_row, 0).text()
         
         reply = QMessageBox.question(
-            self, "确认删除",
-            f"确定要删除片段 '{snippet_name}' 吗？",
+            self, self.tr('dialog_confirm'),
+            self.tr('msg_confirm_delete_snippet', snippet_name),
             QMessageBox.Yes | QMessageBox.No
         )
         
@@ -664,52 +744,100 @@ class ManageSnippetsDialog(QDialog):
             success = self.config_manager.delete_snippet(snippet_id)
             if success:
                 self.load_snippets()
-                self.status_bar.showMessage("✓ 片段已删除")
+                if self.main_window and hasattr(self.main_window, 'status_bar') and self.main_window.status_bar:
+                    self.main_window.status_bar.showMessage(self.tr('msg_snippet_deleted'))
             else:
-                QMessageBox.critical(self, "错误", "删除片段失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_snippet_delete_failed'))
+
+    def edit_snippet(self):
+        """编辑选中的片段"""
+        current_row = self.snippet_table.currentRow()
+        if current_row < 0:
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_select_snippet_to_edit'))
+            return
+
+        snippet_id = self.snippet_table.item(current_row, 0).data(Qt.UserRole)
+        snippet_name = self.snippet_table.item(current_row, 0).text()
+        snippet_content = self.snippet_table.item(current_row, 1).text()
+        snippet_description = self.snippet_table.item(current_row, 2).text()
+        snippet_category = self.snippet_table.item(current_row, 3).text()
+
+        dialog = AddSnippetDialog(self, snippet_id=snippet_id)
+        dialog.set_data(snippet_name, snippet_content, snippet_description, snippet_category)
+        if dialog.exec_() == QDialog.Accepted:
+            data = dialog.get_data()
+            success = self.config_manager.update_snippet(
+                snippet_id, data['name'], data['content'], data['description'], data['category']
+            )
+            if success:
+                self.load_snippets()
+                if self.main_window and hasattr(self.main_window, 'status_bar') and self.main_window.status_bar:
+                    self.main_window.status_bar.showMessage(self.tr('msg_snippet_updated'))
+            else:
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_snippet_update_failed'))
 
 
 class AddSnippetDialog(QDialog):
-    """添加片段对话框"""
-    
-    def __init__(self, parent=None):
+    """添加/编辑片段对话框"""
+
+    def __init__(self, parent=None, snippet_id=None):
         super().__init__(parent)
+        self.main_window = parent if hasattr(parent, 'tr') else None
+        self.snippet_id = snippet_id
         self.init_ui()
-    
+
+    def tr(self, key, *args):
+        if self.main_window:
+            return self.main_window.tr(key, *args)
+        return key
+
     def init_ui(self):
-        self.setWindowTitle("添加常用片段")
+        if self.snippet_id is None:
+            self.setWindowTitle(self.tr('snippet_add_title'))
+        else:
+            self.setWindowTitle(self.tr('snippet_edit_title'))
         self.setModal(True)
         self.resize(500, 300)
-        
+
         layout = QFormLayout()
-        
+
         self.name_input = QLineEdit()
-        layout.addRow("片段名称:", self.name_input)
-        
+        layout.addRow(self.tr('snippet_name_label'), self.name_input)
+
         self.content_input = QTextEdit()
         self.content_input.setMaximumHeight(100)
-        layout.addRow("片段内容:", self.content_input)
-        
+        layout.addRow(self.tr('snippet_content_label'), self.content_input)
+
         self.description_input = QLineEdit()
-        layout.addRow("描述:", self.description_input)
-        
+        layout.addRow(self.tr('snippet_description_label'), self.description_input)
+
         self.category_combo = QComboBox()
         self.category_combo.addItems(["date", "condition", "general", "function"])
-        layout.addRow("分类:", self.category_combo)
-        
+        layout.addRow(self.tr('snippet_category_label'), self.category_combo)
+
         buttons = QHBoxLayout()
-        save_btn = QPushButton("保存")
+        save_btn = QPushButton(self.tr('save'))
         save_btn.clicked.connect(self.accept)
-        cancel_btn = QPushButton("取消")
+        cancel_btn = QPushButton(self.tr('cancel'))
         cancel_btn.clicked.connect(self.reject)
         buttons.addWidget(save_btn)
         buttons.addWidget(cancel_btn)
-        
+
         layout.addRow(buttons)
         self.setLayout(layout)
-    
+
+    def set_data(self, name, content, description, category):
+        """设置编辑数据"""
+        self.name_input.setText(name)
+        self.content_input.setPlainText(content)
+        self.description_input.setText(description)
+        index = self.category_combo.findText(category)
+        if index >= 0:
+            self.category_combo.setCurrentIndex(index)
+
     def get_data(self):
         return {
+            'id': self.snippet_id,
             'name': self.name_input.text().strip(),
             'content': self.content_input.toPlainText().strip(),
             'description': self.description_input.text().strip(),
@@ -719,64 +847,81 @@ class AddSnippetDialog(QDialog):
 
 # ==================== 保存 SQL 任务对话框 ====================
 class SaveTaskDialog(QDialog):
-    """保存 SQL 任务对话框"""
-    
-    def __init__(self, parent=None, sql_content="", default_name=""):
+    """保存/编辑 SQL 任务对话框"""
+
+    def __init__(self, parent=None, sql_content="", default_name="", task_id=None):
         super().__init__(parent)
+        self.main_window = parent if hasattr(parent, 'tr') else None
         self.sql_content = sql_content
         self.default_name = default_name
+        self.task_id = task_id
         self.init_ui()
-    
+
+    def tr(self, key, *args):
+        if self.main_window:
+            return self.main_window.tr(key, *args)
+        return key
+
     def init_ui(self):
-        self.setWindowTitle("保存 SQL 任务")
+        if self.task_id is None:
+            self.setWindowTitle(self.tr('task_save_title'))
+        else:
+            self.setWindowTitle(self.tr('task_edit_title'))
         self.setModal(True)
         self.resize(500, 300)
-        
+
         layout = QVBoxLayout()
-        
+
         # 任务名称
         name_layout = QHBoxLayout()
-        name_layout.addWidget(QLabel("任务名称:"))
+        name_layout.addWidget(QLabel(self.tr('task_name_label')))
         self.task_name_input = QLineEdit(self.default_name)
-        self.task_name_input.setPlaceholderText("留空则使用 SQL 第一行作为任务名")
+        self.task_name_input.setPlaceholderText(self.tr('task_name_placeholder'))
         name_layout.addWidget(self.task_name_input)
         layout.addLayout(name_layout)
-        
+
         # 描述（可选）
-        layout.addWidget(QLabel("描述 (可选):"))
+        layout.addWidget(QLabel(self.tr('task_description_label')))
         self.description_input = QTextEdit()
         self.description_input.setMaximumHeight(80)
-        self.description_input.setPlaceholderText("输入任务描述...")
+        self.description_input.setPlaceholderText(self.tr('task_description_placeholder'))
         layout.addWidget(self.description_input)
-        
+
         # SQL 预览
-        layout.addWidget(QLabel("SQL 内容预览:"))
+        layout.addWidget(QLabel(self.tr('task_sql_preview_label')))
         self.sql_preview = QTextEdit()
         self.sql_preview.setPlainText(self.sql_content)
         self.sql_preview.setReadOnly(True)
         layout.addWidget(self.sql_preview)
-        
+
         # 按钮
         buttons = QHBoxLayout()
-        save_btn = QPushButton("💾 保存")
+        save_btn = QPushButton("💾 " + self.tr('save'))
         save_btn.clicked.connect(self.accept)
         save_btn.setStyleSheet(
             "QPushButton { background-color: #4CAF50; color: white; font-weight: bold; padding: 8px; }"
             "QPushButton:hover { background-color: #45a049; }"
         )
-        cancel_btn = QPushButton("取消")
+        cancel_btn = QPushButton(self.tr('cancel'))
         cancel_btn.clicked.connect(self.reject)
         buttons.addWidget(save_btn)
         buttons.addWidget(cancel_btn)
         buttons.addStretch()
-        
+
         layout.addLayout(buttons)
         self.setLayout(layout)
-    
+
+    def set_data(self, task_name, sql_content, description, connection_name=None):
+        """设置编辑数据"""
+        self.task_name_input.setText(task_name)
+        self.sql_content = sql_content
+        self.sql_preview.setPlainText(sql_content)
+        self.description_input.setPlainText(description or '')
+
     def get_task_data(self):
         """获取任务数据"""
         task_name = self.task_name_input.text().strip()
-        
+
         # 如果没有输入任务名，使用 SQL 第一行
         if not task_name:
             first_line = self.sql_content.split('\n')[0].strip()
@@ -786,24 +931,216 @@ class SaveTaskDialog(QDialog):
             # 限制长度
             task_name = first_line[:50] if len(first_line) > 50 else first_line
             if not task_name:
-                task_name = "未命名任务"
-        
+                task_name = self.tr('task_unnamed')
+
         return {
+            'id': self.task_id,
             'task_name': task_name,
             'description': self.description_input.toPlainText().strip(),
-            'sql_content': self.sql_content
+            'sql_content': self.sql_preview.toPlainText()
         }
+
+
+# ==================== 管理 SQL 任务对话框 ====================
+class ManageTasksDialog(QDialog):
+    """管理 SQL 任务对话框"""
+
+    def __init__(self, parent=None, config_manager=None):
+        super().__init__(parent)
+        self.main_window = parent if hasattr(parent, 'tr') else None
+        self.config_manager = config_manager
+        self.task_table = None
+        self.delete_btn = None
+        self.load_btn = None
+        self.edit_btn = None
+        self.close_btn = None
+        self.init_ui()
+        self.load_tasks()
+
+    def tr(self, key, *args):
+        if self.main_window:
+            return self.main_window.tr(key, *args)
+        return key
+
+    def init_ui(self):
+        self.setWindowTitle(self.tr('tasks_manage_title'))
+        self.setModal(True)
+        self.resize(800, 500)
+
+        layout = QVBoxLayout()
+
+        # 任务列表
+        self.task_table = QTableWidget()
+        self.task_table.setColumnCount(5)
+        self.task_table.setHorizontalHeaderLabels([
+            self.tr('task_col_name'),
+            self.tr('task_col_description'),
+            self.tr('task_col_connection'),
+            self.tr('task_col_updated'),
+            'ID',  # 隐藏列，用于存储任务ID
+        ])
+        self.task_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.task_table.horizontalHeader().setStretchLastSection(True)
+        layout.addWidget(self.task_table)
+
+        # 按钮
+        btn_layout = QHBoxLayout()
+
+        self.load_btn = QPushButton("📋 " + self.tr('task_btn_load'))
+        self.load_btn.clicked.connect(self.load_selected_task)
+        self.load_btn.setEnabled(False)
+        btn_layout.addWidget(self.load_btn)
+
+        self.edit_btn = QPushButton("✏ " + self.tr('task_btn_edit'))
+        self.edit_btn.clicked.connect(self.edit_task)
+        self.edit_btn.setEnabled(False)
+        btn_layout.addWidget(self.edit_btn)
+
+        self.delete_btn = QPushButton("🗑️ " + self.tr('task_btn_delete'))
+        self.delete_btn.clicked.connect(self.delete_task)
+        self.delete_btn.setEnabled(False)
+        btn_layout.addWidget(self.delete_btn)
+
+        btn_layout.addStretch()
+
+        self.close_btn = QPushButton(self.tr('close'))
+        self.close_btn.clicked.connect(self.accept)
+        btn_layout.addWidget(self.close_btn)
+
+        layout.addLayout(btn_layout)
+        self.setLayout(layout)
+
+        # 选择变化时更新按钮状态
+        self.task_table.itemSelectionChanged.connect(self.on_selection_changed)
+
+    def on_selection_changed(self):
+        """选择变化时更新按钮状态"""
+        has_selection = len(self.task_table.selectedItems()) > 0
+        self.load_btn.setEnabled(has_selection)
+        self.edit_btn.setEnabled(has_selection)
+        self.delete_btn.setEnabled(has_selection)
+
+    def load_tasks(self):
+        """加载任务列表"""
+        tasks = self.config_manager.get_all_sql_tasks()
+
+        self.task_table.setRowCount(len(tasks))
+        for row, task in enumerate(tasks):
+            # 任务名称
+            name_item = QTableWidgetItem(task['task_name'])
+            self.task_table.setItem(row, 0, name_item)
+
+            # 描述
+            desc_item = QTableWidgetItem(task.get('description', '')[:100])
+            self.task_table.setItem(row, 1, desc_item)
+
+            # 连接名称
+            conn_item = QTableWidgetItem(task.get('connection_name', ''))
+            self.task_table.setItem(row, 2, conn_item)
+
+            # 更新时间
+            updated_item = QTableWidgetItem(task.get('updated_at', ''))
+            self.task_table.setItem(row, 3, updated_item)
+
+            # 任务 ID（隐藏列）
+            id_item = QTableWidgetItem(str(task['id']))
+            self.task_table.setItem(row, 4, id_item)
+
+        # 隐藏 ID 列
+        self.task_table.setColumnHidden(4, True)
+
+    def load_selected_task(self):
+        """加载选中的任务"""
+        selected_rows = set(item.row() for item in self.task_table.selectedItems())
+        if not selected_rows:
+            return
+
+        row = list(selected_rows)[0]
+        task_name = self.task_table.item(row, 0).text()
+
+        # 获取任务内容
+        task_data = self.config_manager.get_sql_task(task_name)
+        if task_data:
+            # 关闭对话框并让主窗口处理加载
+            self.task_to_load = task_data
+            self.accept()
+
+    def delete_task(self):
+        """删除任务"""
+        selected_rows = set(item.row() for item in self.task_table.selectedItems())
+        if not selected_rows:
+            return
+
+        reply = QMessageBox.question(
+            self, self.tr('confirm_delete_title'),
+            self.tr('confirm_delete_task', len(selected_rows)),
+            QMessageBox.Yes | QMessageBox.No
+        )
+
+        if reply == QMessageBox.Yes:
+            for row in selected_rows:
+                task_name = self.task_table.item(row, 0).text()
+                self.config_manager.delete_sql_task(task_name)
+
+            # 重新加载
+            self.load_tasks()
+            self.load_btn.setEnabled(False)
+            self.edit_btn.setEnabled(False)
+            self.delete_btn.setEnabled(False)
+
+    def edit_task(self):
+        """编辑选中的任务"""
+        selected_rows = set(item.row() for item in self.task_table.selectedItems())
+        if not selected_rows:
+            return
+
+        row = list(selected_rows)[0]
+        task_id = int(self.task_table.item(row, 4).text())
+        task_name = self.task_table.item(row, 0).text()
+
+        # 获取任务内容
+        task_data = self.config_manager.get_sql_task(task_name)
+        if task_data:
+            dialog = SaveTaskDialog(self, task_id=task_id)
+            dialog.set_data(
+                task_data['task_name'],
+                task_data['sql_content'],
+                task_data.get('description', ''),
+                task_data.get('connection_name')
+            )
+            if dialog.exec_() == QDialog.Accepted:
+                data = dialog.get_task_data()
+                success = self.config_manager.update_sql_task(
+                    task_id,
+                    data['task_name'],
+                    data['sql_content'],
+                    data['description'],
+                    task_data.get('connection_name')
+                )
+                if success:
+                    self.load_tasks()
+                else:
+                    QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_task_update_failed'))
 
 
 # ==================== 结果集标签页 ====================
 class ResultTab(QWidget):
     """单个结果集标签页"""
 
-    def __init__(self, sql: str, columns: list, rows: list, table_name: str = ""):
+    def __init__(self, sql: str, columns: list, rows: list, table_name: str = "", main_window=None):
         super().__init__()
         self.sql = sql
         self.table_name = table_name
+        self.main_window = main_window
+        self.table_input = None
+        self.table = None
+        self.count_label = None
         self.init_ui(columns, rows)
+
+    def tr(self, key, *args):
+        if self.main_window and hasattr(self.main_window, 'tr'):
+            return self.main_window.tr(key, *args)
+        return key
 
     def init_ui(self, columns: list, rows: list):
         layout = QVBoxLayout()
@@ -812,12 +1149,12 @@ class ResultTab(QWidget):
         toolbar = QHBoxLayout()
 
         # 表名输入
-        toolbar.addWidget(QLabel("目标表名:"))
+        toolbar.addWidget(QLabel(self.tr('result_target_table_label')))
         self.table_input = QLineEdit(self.table_name)
         toolbar.addWidget(self.table_input)
 
         # 导出按钮
-        export_btn = QPushButton("导出此结果集")
+        export_btn = QPushButton(self.tr('result_export_current'))
         export_btn.clicked.connect(self.export_current)
         toolbar.addWidget(export_btn)
 
@@ -830,14 +1167,29 @@ class ResultTab(QWidget):
         self.table.setColumnCount(len(columns))
         self.table.setHorizontalHeaderLabels(columns)
         self.table.setRowCount(len(rows))
-        
-        # 设置表格样式
+
+        # 设置选择模式 - 支持选择单元格
+        self.table.setSelectionBehavior(QTableWidget.SelectItems)  # 选择单元格
+        self.table.setSelectionMode(QTableWidget.ExtendedSelection)  # 支持多选（Ctrl/Shift）
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)  # 启用右键菜单
+        self.table.customContextMenuRequested.connect(self.show_context_menu)
+
+        # 设置表格样式 - SQLiteStudio 简洁风格
         self.table.setShowGrid(True)  # 显示网格线
-        self.table.setAlternatingRowColors(True)  # 交替行颜色
+        self.table.setAlternatingRowColors(False)  # 不使用交替行颜色
         self.table.setStyleSheet("""
             QTableWidget {
-                gridline-color: #e0e0e0;
-                alternate-background-color: #f9f9f9;
+                background-color: #ffffff;
+                gridline-color: #d0d0d0;
+                border: 1px solid #a0a0a0;
+            }
+            QTableWidget::item {
+                padding: 3px;
+                border: none;
+            }
+            QTableWidget::item:selected {
+                background-color: #b8b8b8;
+                color: #333333;
             }
         """)
 
@@ -877,9 +1229,9 @@ class ResultTab(QWidget):
         layout.addWidget(self.table)
 
         # 行数显示
-        count_label = QLabel(f"共 {len(rows)} 行")
-        count_label.setAlignment(Qt.AlignRight)
-        layout.addWidget(count_label)
+        self.count_label = QLabel(self.tr('result_total_rows', len(rows)))
+        self.count_label.setAlignment(Qt.AlignRight)
+        layout.addWidget(self.count_label)
 
         self.setLayout(layout)
 
@@ -887,11 +1239,11 @@ class ResultTab(QWidget):
         """导出当前结果集"""
         table_name = self.table_input.text().strip()
         if not table_name:
-            QMessageBox.warning(self, "警告", "请输入目标表名")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_enter_target_table'))
             return
 
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "导出 SQL", f"{table_name}.sql", "SQL 文件 (*.sql);;所有文件 (*)"
+            self, self.tr('dialog_export_sql'), f"{table_name}.sql", self.tr('file_filter_sql')
         )
 
         if not file_path:
@@ -918,10 +1270,102 @@ class ResultTab(QWidget):
                 f.write(f"-- SQL: {self.sql}\n\n")
                 f.write(sql)
 
-            self.status_bar.showMessage(f"✓ 导出成功: {file_path} ({len(rows)} 条)")
+            if self.main_window and hasattr(self.main_window, 'status_bar') and self.main_window.status_bar:
+                self.main_window.status_bar.showMessage(self.tr('msg_export_success', file_path, len(rows)))
 
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"导出失败: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_export_failed', str(e)))
+
+    def show_context_menu(self, pos):
+        """显示右键菜单"""
+        selected_items = self.table.selectedItems()
+        if not selected_items:
+            return
+
+        menu = QMenu(self)
+
+        # 复制为制表符分隔（TSV）
+        copy_tsv_action = QAction(self.tr('result_copy_tsv'), self)
+        copy_tsv_action.triggered.connect(lambda: self.copy_selected('tsv'))
+        menu.addAction(copy_tsv_action)
+
+        # 复制为 CSV 格式
+        copy_csv_action = QAction(self.tr('result_copy_csv'), self)
+        copy_csv_action.triggered.connect(lambda: self.copy_selected('csv'))
+        menu.addAction(copy_csv_action)
+
+        # 复制为 Markdown 表格
+        copy_md_action = QAction(self.tr('result_copy_markdown'), self)
+        copy_md_action.triggered.connect(lambda: self.copy_selected('markdown'))
+        menu.addAction(copy_md_action)
+
+        # 复制为纯文本（无格式）
+        copy_text_action = QAction(self.tr('result_copy_text'), self)
+        copy_text_action.triggered.connect(lambda: self.copy_selected('text'))
+        menu.addAction(copy_text_action)
+
+        menu.exec_(self.table.mapToGlobal(pos))
+
+    def copy_selected(self, format_type='tsv'):
+        """复制选中的内容"""
+        from PyQt5.QtWidgets import QApplication
+
+        selected = self.table.selectedRanges()
+        if not selected:
+            return
+
+        clipboard = QApplication.clipboard()
+        result_lines = []
+
+        for range_item in selected:
+            # 获取选中的行列范围
+            start_row = range_item.topRow()
+            end_row = range_item.bottomRow()
+            start_col = range_item.leftColumn()
+            end_col = range_item.rightColumn()
+
+            for row in range(start_row, end_row + 1):
+                row_values = []
+                for col in range(start_col, end_col + 1):
+                    item = self.table.item(row, col)
+                    value = item.text() if item else ""
+
+                    # 根据格式处理
+                    if format_type == 'csv':
+                        # CSV 格式：如果有逗号、引号或换行，需要用引号包裹
+                        if ',' in value or '"' in value or '\n' in value:
+                            value = '"' + value.replace('"', '""') + '"'
+                        row_values.append(value)
+                    elif format_type == 'markdown':
+                        # Markdown 表格
+                        row_values.append(value)
+                    elif format_type == 'text':
+                        # 纯文本：用空格分隔
+                        row_values.append(value)
+                    else:  # tsv
+                        # TSV 格式：制表符分隔
+                        row_values.append(value)
+
+                if format_type == 'tsv':
+                    result_lines.append('\t'.join(row_values))
+                elif format_type == 'csv':
+                    result_lines.append(','.join(row_values))
+                elif format_type == 'text':
+                    result_lines.append(' '.join(row_values))
+                elif format_type == 'markdown':
+                    result_lines.append('| ' + ' | '.join(row_values) + ' |')
+
+        # Markdown 格式需要添加表头分隔线
+        if format_type == 'markdown' and result_lines:
+            # 计算列数（取第一行）
+            col_count = result_lines[0].count('|') - 1
+            separator = '|' + '|'.join(['---'] * col_count) + '|'
+            result_lines.insert(1, separator)
+
+        clipboard.setText('\n'.join(result_lines))
+
+        # 复制成功，用户可以通过粘贴验证
+        # 不再显示状态栏提示，因为 ResultTab 没有状态栏引用
 
 
 # ==================== 导出工作线程 ====================
@@ -931,70 +1375,101 @@ class QueryWorker(QThread):
     result_ready = pyqtSignal(list, str, str, int)  # [(columns, rows, table_name, sql, exec_time_ms, row_count), ...], combined_sql, error, total_time_ms
     finished = pyqtSignal()
 
-    def __init__(self, connector, sql_list):
+    def __init__(self, connector, sql_list, tr=None):
         super().__init__()
         self.connector = connector
         self.sql_list = sql_list  # [(sql, table_name), ...]
+        self._tr = tr
+        self._is_running = True
+
+    def tr(self, key, *args):
+        if callable(self._tr):
+            return self._tr(key, *args)
+        return key
+
+    def stop(self):
+        """停止执行"""
+        self._is_running = False
+        # 不使用 terminate()，让它自然结束
+
+    def is_stopped(self):
+        """检查是否已停止"""
+        return not self._is_running
 
     def run(self):
         import time
-        results = []
-        combined_sql = []
-        total_start_time = time.time()
+        try:
+            results = []
+            combined_sql = []
+            total_start_time = time.time()
 
-        for idx, (sql, table_name) in enumerate(self.sql_list):
-            try:
-                self.progress.emit(f"执行第 {idx + 1}/{len(self.sql_list)} 条 SQL...")
+            for idx, (sql, table_name) in enumerate(self.sql_list):
+                if not self._is_running:
+                    self.result_ready.emit([], '', self.tr('worker_cancelled'), 0)
+                    return
 
-                start_time = time.time()
-                executor = SQLExecutor(self.connector)
-                success, message = executor.execute(sql)
-                execution_time_ms = int((time.time() - start_time) * 1000)
+                try:
+                    self.progress.emit(self.tr('worker_executing_n_of_m', idx + 1, len(self.sql_list)))
 
-                if not success:
-                    # 添加详细的错误位置信息
-                    error_msg = f"第 {idx + 1} 条 SQL 执行失败:\n\n{message}\n\n出错的 SQL:\n{sql}"
+                    start_time = time.time()
+                    executor = SQLExecutor(self.connector)
+
+                    if not self._is_running:
+                        self.result_ready.emit([], '', self.tr('worker_cancelled'), 0)
+                        return
+
+                    success, message = executor.execute(sql)
+                    execution_time_ms = int((time.time() - start_time) * 1000)
+
+                    if not self._is_running:
+                        self.result_ready.emit([], '', self.tr('worker_cancelled'), 0)
+                        return
+
+                    if not success:
+                        error_msg = f"第 {idx + 1} 条 SQL 执行失败:\n\n{message}\n\n出错的 SQL:\n{sql}"
+                        self.result_ready.emit([], sql, error_msg, execution_time_ms)
+                        return
+
+                    columns = executor.fetch_columns()
+                    rows = executor.fetch_all()
+                    row_count = len(rows) if rows else 0
+
+                    sql_upper = sql.strip().upper()
+                    is_dml = any(sql_upper.startswith(op) for op in ['INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'CREATE', 'DROP', 'ALTER', 'TRUNCATE'])
+
+                    if is_dml and not columns:
+                        import re
+                        match = re.search(r'影响 (\d+) 行', message)
+                        affected_rows = match.group(1) if match else '0'
+                        row_count = int(affected_rows)
+
+                        columns = [
+                            self.tr('worker_col_op_type'),
+                            self.tr('worker_col_affected_rows'),
+                            self.tr('worker_col_status'),
+                            self.tr('worker_col_exec_time'),
+                        ]
+                        op_type = sql_upper.split()[0]
+                        from datetime import datetime
+                        exec_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                        rows = [(op_type, affected_rows, self.tr('worker_status_success'), exec_time)]
+                        self.progress.emit(self.tr('worker_sql_success', idx + 1, affected_rows))
+                    else:
+                        self.progress.emit(self.tr('worker_query_complete', idx + 1, row_count))
+
+                    results.append((columns, rows, table_name, sql, execution_time_ms, row_count))
+                    combined_sql.append(sql)
+
+                except Exception as e:
+                    execution_time_ms = int((time.time() - start_time) * 1000) if 'start_time' in locals() else 0
+                    error_msg = f"第 {idx + 1} 条 SQL 执行异常:\n\n{str(e)}\n\n出错的 SQL:\n{sql}"
                     self.result_ready.emit([], sql, error_msg, execution_time_ms)
                     return
 
-                columns = executor.fetch_columns()
-                rows = executor.fetch_all()
-                row_count = len(rows) if rows else 0
-
-                # 判断是否是 DML 操作（INSERT/UPDATE/DELETE）
-                sql_upper = sql.strip().upper()
-                is_dml = any(sql_upper.startswith(op) for op in ['INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'CREATE', 'DROP', 'ALTER', 'TRUNCATE'])
-                
-                if is_dml and not columns:
-                    # DML/DDL 操作，创建一个特殊的结果集显示执行信息
-                    # 从 message 中提取影响行数
-                    import re
-                    match = re.search(r'影响 (\d+) 行', message)
-                    affected_rows = match.group(1) if match else '0'
-                    row_count = int(affected_rows)
-                    
-                    columns = ['操作类型', '影响行数', '执行状态', '执行时间']
-                    op_type = sql_upper.split()[0]
-                    from datetime import datetime
-                    exec_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                    rows = [(op_type, affected_rows, '✓ 成功', exec_time)]
-                    self.progress.emit(f"SQL {idx + 1} 执行成功，影响 {affected_rows} 行")
-                else:
-                    # SELECT 查询
-                    self.progress.emit(f"查询 {idx + 1} 完成，获取 {row_count} 行")
-
-                results.append((columns, rows, table_name, sql, execution_time_ms, row_count))
-                combined_sql.append(sql)
-
-            except Exception as e:
-                execution_time_ms = int((time.time() - start_time) * 1000) if 'start_time' in locals() else 0
-                # 添加详细的错误位置信息
-                error_msg = f"第 {idx + 1} 条 SQL 执行异常:\n\n{str(e)}\n\n出错的 SQL:\n{sql}"
-                self.result_ready.emit([], sql, error_msg, execution_time_ms)
-                return
-
-        total_time_ms = int((time.time() - total_start_time) * 1000)
-        self.result_ready.emit(results, "\n".join(combined_sql), "", total_time_ms)
+            total_time_ms = int((time.time() - total_start_time) * 1000)
+            self.result_ready.emit(results, "\n".join(combined_sql), "", total_time_ms)
+        finally:
+            self.finished.emit()
 
 
 # ==================== 主窗口 ====================
@@ -1003,12 +1478,17 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
+        self.language_manager = LanguageManager()
         self.config_manager = ConfigManager()  # SQLite 配置管理器
         self.connections = {}  # {name: config}
         self.current_connector = None
         self.active_connectors = {}  # {name: connector} - 支持多连接
+        self.last_selected_database_by_connection = {}
         self.ai_generator = None
         self.find_replace_dialog = None  # 查找替换对话框
+        self.language_actions = {}
+        self.left_title_label = None
+        self.search_input = None
 
         # 初始化图标
         self.init_icons()
@@ -1016,27 +1496,143 @@ class MainWindow(QMainWindow):
         self.init_ui()
         self.load_connections()
         self.load_snippets()
+        self.load_tasks()
         self.init_ai_generator()
 
+    def tr(self, key, *args):
+        return self.language_manager.tr(key, *args)
+
     @staticmethod
-    def escape_identifier(name: str) -> str:
+    def _mnemonic(text: str, letter: str) -> str:
+        return f"{text}(&{letter})"
+
+    def change_language(self, language_code: str):
+        if self.language_manager.set_language(language_code):
+            self.apply_translations()
+
+    def apply_translations(self):
+        self.setWindowTitle(self.tr('app_title'))
+
+        if hasattr(self, 'status_bar') and self.status_bar:
+            self.status_bar.showMessage(self.tr('status_ready'))
+
+        if self.left_title_label:
+            self.left_title_label.setText(f"📊 {self.tr('left_panel_title')}")
+
+        if self.search_input:
+            self.search_input.setPlaceholderText(f"🔍 {self.tr('search_placeholder')}")
+
+        if hasattr(self, 'left_add_btn') and self.left_add_btn:
+            self.left_add_btn.setText("➕ " + self.tr('menu_new_connection'))
+            self.left_add_btn.setToolTip(self.tr('new_connection_tooltip'))
+
+        if hasattr(self, 'left_refresh_btn') and self.left_refresh_btn:
+            self.left_refresh_btn.setToolTip(self.tr('refresh_tooltip'))
+
+        if hasattr(self, 'toolbar_new_conn_action'):
+            self.toolbar_new_conn_action.setText(self.tr('menu_new_connection'))
+            self.toolbar_new_conn_action.setToolTip(self.tr('new_connection_tooltip'))
+
+        if hasattr(self, 'toolbar_edit_conn_action'):
+            self.toolbar_edit_conn_action.setText(self.tr('menu_edit_connection'))
+
+        if hasattr(self, 'toolbar_delete_conn_action'):
+            self.toolbar_delete_conn_action.setText(self.tr('menu_delete_connection'))
+
+        if hasattr(self, 'refresh_action') and self.refresh_action:
+            self.refresh_action.setText(self.tr('menu_refresh'))
+
+        if hasattr(self, 'export_all_action') and self.export_all_action:
+            self.export_all_action.setText(self.tr('menu_export_all'))
+
+        if hasattr(self, 'load_file_action') and self.load_file_action:
+            self.load_file_action.setText("📁 " + self.tr('menu_load_file'))
+            self.load_file_action.setToolTip(self.tr('toolbar_load_file_tooltip'))
+
+        if hasattr(self, 'toolbar_cross_db_action') and self.toolbar_cross_db_action:
+            self.toolbar_cross_db_action.setText("🔄 " + self.tr('menu_cross_db_transfer'))
+            self.toolbar_cross_db_action.setToolTip(self.tr('toolbar_cross_db_tooltip'))
+
+        if hasattr(self, 'toolbar_ai_config_action') and self.toolbar_ai_config_action:
+            self.toolbar_ai_config_action.setText("✨ " + self.tr('menu_ai_config'))
+
+        if not self.active_connectors and hasattr(self, 'connection_status') and self.connection_status:
+            self.connection_status.setText(self.tr('status_not_connected'))
+
+        if self.find_replace_dialog:
+            self.find_replace_dialog.apply_translations()
+
+        if hasattr(self, 'query_tabs') and self.query_tabs:
+            for i in range(self.query_tabs.count()):
+                widget = self.query_tabs.widget(i)
+                if isinstance(widget, QueryTab):
+                    widget.apply_translations()
+                    if getattr(widget, 'auto_title', False) and getattr(widget, 'title_index', None):
+                        self.query_tabs.setTabText(i, self.tr('query_tab_title', widget.title_index))
+
+        self.create_menu_bar()
+
+        if hasattr(self, 'query_window_label') and self.query_window_label:
+            self.query_window_label.setText(self.tr('query_window') + ":")
+        if hasattr(self, 'new_query_btn') and self.new_query_btn:
+            self.new_query_btn.setText(self.tr('new_query'))
+        if hasattr(self, 'result_label') and self.result_label:
+            self.result_label.setText(self.tr('result_tabs') + ":")
+
+        if hasattr(self, 'ai_title_label') and self.ai_title_label:
+            self.ai_title_label.setText("✨ " + self.tr('ai_assistant_title'))
+        if hasattr(self, 'ai_history_label') and self.ai_history_label:
+            self.ai_history_label.setText("💬 " + self.tr('ai_chat_history'))
+        if hasattr(self, 'ai_history') and self.ai_history:
+            self.ai_history.setPlaceholderText(self.tr('ai_history_empty'))
+        if hasattr(self, 'ai_input_label') and self.ai_input_label:
+            self.ai_input_label.setText("✏️ " + self.tr('ai_input_label'))
+        if hasattr(self, 'ai_input') and self.ai_input:
+            self.ai_input.setPlaceholderText(self.tr('ai_input_placeholder'))
+        if hasattr(self, 'ai_clear_btn') and self.ai_clear_btn:
+            self.ai_clear_btn.setText("🗑️ " + self.tr('clear'))
+        if hasattr(self, 'ai_generate_btn') and self.ai_generate_btn:
+            self.ai_generate_btn.setText("✨ " + self.tr('ai_generate_sql'))
+
+    def escape_identifier(self, name: str, connector=None) -> str:
         """
-        转义 SQL 标识符（表名、列名等）为反引号格式
-        处理包含特殊字符（如连字符、空格等）的标识符
+        转义 SQL 标识符（表名、列名等）
+        根据数据库类型使用不同的引号：
+        - DuckDB: 双引号 "
+        - 其他: 反引号 `
 
         Args:
             name: 标识符名称
+            connector: 数据库连接器（可选）
 
         Returns:
             转义后的标识符
         """
-        # 如果已经包含反引号，直接返回
-        if name.startswith('`') and name.endswith('`'):
-            return name
-        # 转义标识符中的反引号（将 ` 替换为 ``）
-        escaped = name.replace('`', '``')
-        return f"`{escaped}`"
-    
+        # 检测数据库类型
+        db_type = None
+        if connector and hasattr(connector, 'get_database_type'):
+            db_type = connector.get_database_type()
+        elif hasattr(self, 'current_connector') and self.current_connector and hasattr(self.current_connector, 'get_database_type'):
+            db_type = self.current_connector.get_database_type()
+
+        # DuckDB 使用双引号
+        is_duckdb = db_type == 'DuckDB'
+
+        if is_duckdb:
+            # 检查是否已经用双引号包裹
+            if name.startswith('"') and name.endswith('"'):
+                return name
+            # 转义双引号
+            escaped = name.replace('"', '""')
+            return f'"{escaped}"'
+        else:
+            # 其他数据库使用反引号
+            if name.startswith('`') and name.endswith('`'):
+                return name
+            # 转义反引号
+            escaped = name.replace('`', '``')
+            return f"`{escaped}`"
+
     def init_icons(self):
         """初始化图标 - SQLiteStudio 风格"""
         from PyQt5.QtGui import QPixmap, QPainter, QBrush, QPen, QPainterPath, QPolygonF
@@ -1148,8 +1744,8 @@ class MainWindow(QMainWindow):
             painter.end()
             return QIcon(pixmap)
         
-        # 数据库 - 蓝色
-        self.icon_database = create_database_icon("#2196F3")
+        # 数据库 - 深灰
+        self.icon_database = create_database_icon("#606060")
         # 系统数据库 - 灰色
         self.icon_database_sys = create_database_icon("#9E9E9E")
         # 表 - 绿色
@@ -1158,11 +1754,11 @@ class MainWindow(QMainWindow):
         self.icon_view = create_view_icon("#FF9800")
         # 字段 - 紫色
         self.icon_column = create_column_icon("#9C27B0")
-        # 连接 - 深蓝
-        self.icon_connection = create_connection_icon("#1976D2")
+        # 连接 - 深灰
+        self.icon_connection = create_connection_icon("#505050")
 
     def init_ui(self):
-        self.setWindowTitle("DataMaster - SQL 编辑器")
+        self.setWindowTitle(self.tr('app_title'))
         self.resize(1400, 900)
         
         # 应用现代化样式表
@@ -1201,89 +1797,94 @@ class MainWindow(QMainWindow):
                 border-radius: 3px;
             }
             QTreeWidget::item:hover {
-                background-color: #f0f0f0;
+                background-color: #e8e8e8;
             }
             QTreeWidget::item:selected {
-                background-color: #0078d4;
-                color: white;
+                background-color: #b8b8b8;
+                color: #333333;
             }
             QTableWidget {
                 background-color: #ffffff;
-                gridline-color: #e0e0e0;
-                border: 1px solid #d0d0d0;
-                selection-background-color: #cce8ff;
-                selection-color: #000000;
+                gridline-color: #d0d0d0;
+                border: 1px solid #a0a0a0;
+                selection-background-color: #b8b8b8;
+                selection-color: #333333;
             }
             QTableWidget::item {
                 padding: 5px;
-                border-bottom: 1px solid #f0f0f0;
+                border-bottom: 1px solid #e8e8e8;
             }
             QTableWidget::item:selected {
-                background-color: #cce8ff;
+                background-color: #b8b8b8;
+                color: #333333;
             }
             QHeaderView::section {
-                background-color: #f8f8f8;
+                background-color: #e8e8e8;
                 padding: 6px;
                 border: none;
-                border-right: 1px solid #e0e0e0;
-                border-bottom: 1px solid #d0d0d0;
+                border-right: 1px solid #c0c0c0;
+                border-bottom: 1px solid #c0c0c0;
                 font-weight: bold;
                 color: #333333;
             }
             QHeaderView::section:hover {
-                background-color: #e8e8e8;
+                background-color: #d8d8d8;
             }
             QTabWidget::pane {
-                border: 1px solid #d0d0d0;
+                border: 1px solid #a0a0a0;
                 background-color: #ffffff;
-                border-radius: 4px;
+                border-radius: 3px;
             }
             QTabBar::tab {
-                background-color: #f0f0f0;
-                border: 1px solid #d0d0d0;
+                background-color: #e8e8e8;
+                border: 1px solid #c0c0c0;
                 border-bottom: none;
                 padding: 8px 16px;
                 margin-right: 2px;
-                border-top-left-radius: 4px;
-                border-top-right-radius: 4px;
+                border-top-left-radius: 3px;
+                border-top-right-radius: 3px;
             }
             QTabBar::tab:selected {
                 background-color: #ffffff;
-                border-bottom: 2px solid #0078d4;
+                border-bottom: 2px solid #808080;
             }
             QTabBar::tab:hover:!selected {
-                background-color: #e8e8e8;
+                background-color: #d8d8d8;
             }
             QPushButton {
-                background-color: #0078d4;
-                color: white;
-                border: none;
-                border-radius: 4px;
+                background-color: #d8d8d8;
+                color: #333333;
+                border: 1px solid #a0a0a0;
+                border-radius: 3px;
                 padding: 6px 16px;
-                font-weight: bold;
+                font-weight: normal;
             }
             QPushButton:hover {
-                background-color: #005a9e;
+                background-color: #c8c8c8;
+                border-color: #808080;
             }
             QPushButton:pressed {
-                background-color: #004578;
+                background-color: #b8b8b8;
             }
             QPushButton:disabled {
-                background-color: #cccccc;
-                color: #888888;
+                background-color: #e8e8e8;
+                color: #999999;
             }
             QLineEdit, QTextEdit, QPlainTextEdit {
                 background-color: #ffffff;
-                border: 1px solid #d0d0d0;
-                border-radius: 4px;
+                border: 1px solid #a0a0a0;
+                border-radius: 3px;
                 padding: 5px;
+                selection-background-color: #b8b8b8;
+                selection-color: #333333;
             }
             QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
-                border: 2px solid #0078d4;
+                border: 1px solid #808080;
             }
             QStatusBar {
-                background-color: #f8f8f8;
-                border-top: 1px solid #e0e0e0;
+                background-color: #e8e8e8;
+                color: #333333;
+                border-top: 1px solid #c0c0c0;
             }
         """)
         
@@ -1308,27 +1909,28 @@ class MainWindow(QMainWindow):
         toolbar = QToolBar()
         toolbar.setMovable(False)
 
-        new_conn_action = QAction("新建连接", self)
-        new_conn_action.triggered.connect(self.new_connection)
-        toolbar.addAction(new_conn_action)
+        self.toolbar_new_conn_action = QAction(self.tr('menu_new_connection'), self)
+        self.toolbar_new_conn_action.setToolTip(self.tr('new_connection_tooltip'))
+        self.toolbar_new_conn_action.triggered.connect(self.new_connection)
+        toolbar.addAction(self.toolbar_new_conn_action)
 
-        edit_conn_action = QAction("编辑连接", self)
-        edit_conn_action.triggered.connect(self.edit_connection)
-        toolbar.addAction(edit_conn_action)
+        self.toolbar_edit_conn_action = QAction(self.tr('menu_edit_connection'), self)
+        self.toolbar_edit_conn_action.triggered.connect(self.edit_connection)
+        toolbar.addAction(self.toolbar_edit_conn_action)
 
-        delete_conn_action = QAction("删除连接", self)
-        delete_conn_action.triggered.connect(self.delete_connection)
-        toolbar.addAction(delete_conn_action)
+        self.toolbar_delete_conn_action = QAction(self.tr('menu_delete_connection'), self)
+        self.toolbar_delete_conn_action.triggered.connect(self.delete_connection)
+        toolbar.addAction(self.toolbar_delete_conn_action)
 
         toolbar.addSeparator()
 
-        self.refresh_action = QAction("刷新", self)
+        self.refresh_action = QAction(self.tr('menu_refresh'), self)
         self.refresh_action.triggered.connect(self.refresh_connections)
         toolbar.addAction(self.refresh_action)
 
         toolbar.addSeparator()
 
-        self.export_all_action = QAction("导出所有结果", self)
+        self.export_all_action = QAction(self.tr('menu_export_all'), self)
         self.export_all_action.triggered.connect(self.export_all_results)
         self.export_all_action.setEnabled(False)
         toolbar.addAction(self.export_all_action)
@@ -1336,26 +1938,26 @@ class MainWindow(QMainWindow):
         toolbar.addSeparator()
         
         # 加载文件（DuckDB）
-        self.load_file_action = QAction("📁 加载文件", self)
+        self.load_file_action = QAction("📁 " + self.tr('menu_load_file'), self)
         self.load_file_action.triggered.connect(self.load_file_to_duckdb)
         self.load_file_action.setEnabled(False)
-        self.load_file_action.setToolTip("加载 Excel/CSV/Parquet 文件到 DuckDB")
+        self.load_file_action.setToolTip(self.tr('toolbar_load_file_tooltip'))
         toolbar.addAction(self.load_file_action)
         
         toolbar.addSeparator()
         
         # 跨库传输
-        cross_db_action = QAction("🔄 跨库传输", self)
-        cross_db_action.triggered.connect(self.open_cross_db_transfer)
-        cross_db_action.setToolTip("在不同数据库之间传输数据")
-        toolbar.addAction(cross_db_action)
+        self.toolbar_cross_db_action = QAction("🔄 " + self.tr('menu_cross_db_transfer'), self)
+        self.toolbar_cross_db_action.triggered.connect(self.open_cross_db_transfer)
+        self.toolbar_cross_db_action.setToolTip(self.tr('toolbar_cross_db_tooltip'))
+        toolbar.addAction(self.toolbar_cross_db_action)
         
         toolbar.addSeparator()
         
         # AI 配置
-        ai_config_action = QAction("✨ AI 配置", self)
-        ai_config_action.triggered.connect(self.open_ai_config)
-        toolbar.addAction(ai_config_action)
+        self.toolbar_ai_config_action = QAction("✨ " + self.tr('menu_ai_config'), self)
+        self.toolbar_ai_config_action.triggered.connect(self.open_ai_config)
+        toolbar.addAction(self.toolbar_ai_config_action)
 
         self.addToolBar(toolbar)
 
@@ -1384,109 +1986,112 @@ class MainWindow(QMainWindow):
         # 状态栏
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
-        self.status_bar.showMessage("就绪")
+        self.status_bar.showMessage(self.tr('status_ready'))
+        self.apply_translations()
 
     def create_menu_bar(self):
         """创建菜单栏 - 参考 DBeaver 和 Navicat"""
         menubar = self.menuBar()
+        menubar.clear()
+        self.language_actions = {}
         
         # ==================== 文件菜单 ====================
-        file_menu = menubar.addMenu("文件(&F)")
+        file_menu = menubar.addMenu(self._mnemonic(self.tr('menu_file'), 'F'))
         
-        new_query_action = QAction("新建查询窗口(&Q)", self)
+        new_query_action = QAction(self._mnemonic(self.tr('menu_new_query_window'), 'Q'), self)
         new_query_action.setShortcut(QKeySequence("Ctrl+T"))
         new_query_action.triggered.connect(self.new_query_tab)
         file_menu.addAction(new_query_action)
         
         file_menu.addSeparator()
         
-        new_conn_action = QAction("新建连接(&N)", self)
+        new_conn_action = QAction(self._mnemonic(self.tr('menu_new_connection'), 'N'), self)
         new_conn_action.setShortcut(QKeySequence("Ctrl+N"))
         new_conn_action.triggered.connect(self.new_connection)
         file_menu.addAction(new_conn_action)
         
         file_menu.addSeparator()
         
-        exit_action = QAction("退出(&X)", self)
+        exit_action = QAction(self._mnemonic(self.tr('menu_exit'), 'X'), self)
         exit_action.setShortcut(QKeySequence("Ctrl+Q"))
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
         
         # ==================== 编辑菜单 ====================
-        edit_menu = menubar.addMenu("编辑(&E)")
+        edit_menu = menubar.addMenu(self._mnemonic(self.tr('menu_edit'), 'E'))
         
         # 查找替换
-        find_action = QAction("查找(&F)", self)
+        find_action = QAction(self._mnemonic(self.tr('menu_find'), 'F'), self)
         find_action.setShortcut(QKeySequence("Ctrl+F"))
         find_action.triggered.connect(self.show_find_replace)
         edit_menu.addAction(find_action)
         
-        replace_action = QAction("替换(&R)", self)
+        replace_action = QAction(self._mnemonic(self.tr('menu_replace'), 'R'), self)
         replace_action.setShortcut(QKeySequence("Ctrl+H"))
         replace_action.triggered.connect(self.show_find_replace)
         edit_menu.addAction(replace_action)
         
         edit_menu.addSeparator()
         
-        copy_action = QAction("复制(&C)", self)
+        copy_action = QAction(self._mnemonic(self.tr('menu_copy'), 'C'), self)
         copy_action.setShortcut(QKeySequence.Copy)
         copy_action.triggered.connect(lambda: self.sql_editor.copy())
         edit_menu.addAction(copy_action)
         
-        paste_action = QAction("粘贴(&P)", self)
+        paste_action = QAction(self._mnemonic(self.tr('menu_paste'), 'P'), self)
         paste_action.setShortcut(QKeySequence.Paste)
         paste_action.triggered.connect(lambda: self.sql_editor.paste())
         edit_menu.addAction(paste_action)
         
         edit_menu.addSeparator()
         
-        select_all_action = QAction("全选(&A)", self)
+        select_all_action = QAction(self._mnemonic(self.tr('menu_select_all'), 'A'), self)
         select_all_action.setShortcut(QKeySequence.SelectAll)
         select_all_action.triggered.connect(lambda: self.sql_editor.selectAll())
         edit_menu.addAction(select_all_action)
         
         # ==================== 查询菜单 ====================
-        query_menu = menubar.addMenu("查询(&Q)")
+        query_menu = menubar.addMenu(self._mnemonic(self.tr('menu_query'), 'Q'))
         
-        execute_action = QAction("执行查询(&E)", self)
+        execute_action = QAction(self._mnemonic(self.tr('menu_execute_query'), 'E'), self)
         execute_action.setShortcut(QKeySequence("F5"))
         execute_action.triggered.connect(self.execute_queries)
         query_menu.addAction(execute_action)
         
         query_menu.addSeparator()
         
-        save_task_action = QAction("保存为任务(&S)", self)
+        save_task_action = QAction(self._mnemonic(self.tr('menu_save_as_task'), 'S'), self)
         save_task_action.setShortcut(QKeySequence("Ctrl+S"))
         save_task_action.triggered.connect(self.save_sql_task)
         query_menu.addAction(save_task_action)
         
         query_menu.addSeparator()
         
-        export_results_action = QAction("导出所有结果(&X)", self)
+        export_results_action = QAction(self._mnemonic(self.tr('menu_export_all'), 'X'), self)
         export_results_action.triggered.connect(self.export_all_results)
         query_menu.addAction(export_results_action)
         
         # ==================== 数据库菜单 ====================
-        database_menu = menubar.addMenu("数据库(&D)")
+        database_menu = menubar.addMenu(self._mnemonic(self.tr('menu_database'), 'D'))
         
         # 连接管理子菜单
-        conn_submenu = database_menu.addMenu("连接管理(&C)")
+        conn_submenu = database_menu.addMenu(self._mnemonic(self.tr('menu_connection_management'), 'C'))
         
-        new_conn_action2 = QAction("新建连接(&N)", self)
+        new_conn_action2 = QAction(self._mnemonic(self.tr('menu_new_connection'), 'N'), self)
         new_conn_action2.triggered.connect(self.new_connection)
         conn_submenu.addAction(new_conn_action2)
         
-        edit_conn_action = QAction("编辑连接(&E)", self)
+        edit_conn_action = QAction(self._mnemonic(self.tr('menu_edit_connection'), 'E'), self)
         edit_conn_action.triggered.connect(self.edit_connection)
         conn_submenu.addAction(edit_conn_action)
         
-        delete_conn_action = QAction("删除连接(&D)", self)
+        delete_conn_action = QAction(self._mnemonic(self.tr('menu_delete_connection'), 'D'), self)
         delete_conn_action.triggered.connect(self.delete_connection)
         conn_submenu.addAction(delete_conn_action)
         
         conn_submenu.addSeparator()
         
-        refresh_conn_action = QAction("刷新连接列表(&R)", self)
+        refresh_conn_action = QAction(self._mnemonic(self.tr('menu_refresh'), 'R'), self)
         refresh_conn_action.setShortcut(QKeySequence("F5"))
         refresh_conn_action.triggered.connect(self.refresh_connections)
         conn_submenu.addAction(refresh_conn_action)
@@ -1494,34 +2099,45 @@ class MainWindow(QMainWindow):
         database_menu.addSeparator()
         
         # 文件导入
-        import_file_action = QAction("导入文件(&I)", self)
+        import_file_action = QAction(self._mnemonic(self.tr('menu_import_file'), 'I'), self)
         import_file_action.triggered.connect(self.open_file_import)
         database_menu.addAction(import_file_action)
         
         # 跨库传输
-        cross_db_action = QAction("跨库数据传输(&T)", self)
+        cross_db_action = QAction(self._mnemonic(self.tr('menu_cross_db_transfer'), 'T'), self)
         cross_db_action.triggered.connect(self.open_cross_db_transfer)
         database_menu.addAction(cross_db_action)
         
         # ==================== 工具菜单 ====================
-        tools_menu = menubar.addMenu("工具(&T)")
+        tools_menu = menubar.addMenu(self._mnemonic(self.tr('menu_tools'), 'T'))
         
         # 片段管理
-        snippet_action = QAction("常用片段管理(&S)", self)
+        snippet_action = QAction(self._mnemonic(self.tr('menu_snippet_manager'), 'S'), self)
         snippet_action.triggered.connect(self.manage_snippets)
         tools_menu.addAction(snippet_action)
         
         tools_menu.addSeparator()
         
         # AI 配置
-        ai_config_action = QAction("AI 配置(&A)", self)
+        ai_config_action = QAction(self._mnemonic(self.tr('menu_ai_config'), 'A'), self)
         ai_config_action.triggered.connect(self.open_ai_config)
         tools_menu.addAction(ai_config_action)
+
+        tools_menu.addSeparator()
+
+        language_menu = tools_menu.addMenu(self.tr('language'))
+        for code, label in self.language_manager.get_available_languages():
+            action = QAction(label, self)
+            action.setCheckable(True)
+            action.setChecked(code == self.language_manager.get_language())
+            action.triggered.connect(lambda checked, c=code: self.change_language(c))
+            language_menu.addAction(action)
+            self.language_actions[code] = action
         
         # ==================== 帮助菜单 ====================
-        help_menu = menubar.addMenu("帮助(&H)")
+        help_menu = menubar.addMenu(self._mnemonic(self.tr('menu_help'), 'H'))
         
-        about_action = QAction("关于(&A)", self)
+        about_action = QAction(self._mnemonic(self.tr('menu_about'), 'A'), self)
         about_action.triggered.connect(self.show_about)
         help_menu.addAction(about_action)
 
@@ -1533,8 +2149,8 @@ class MainWindow(QMainWindow):
         layout.setSpacing(12)
 
         # 标题
-        title_label = QLabel("📊 数据库连接")
-        title_label.setStyleSheet("""
+        self.left_title_label = QLabel(f"📊 {self.tr('left_panel_title')}")
+        self.left_title_label.setStyleSheet("""
             QLabel {
                 font-size: 16px;
                 font-weight: bold;
@@ -1542,12 +2158,12 @@ class MainWindow(QMainWindow):
                 padding: 8px 0px;
             }
         """)
-        layout.addWidget(title_label)
+        layout.addWidget(self.left_title_label)
 
         # 搜索栏
-        search_input = QLineEdit()
-        search_input.setPlaceholderText("🔍 搜索连接...")
-        layout.addWidget(search_input)
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText(f"🔍 {self.tr('search_placeholder')}")
+        layout.addWidget(self.search_input)
 
         # 连接树形列表
         self.conn_tree = QTreeWidget()
@@ -1555,6 +2171,7 @@ class MainWindow(QMainWindow):
         self.conn_tree.setColumnCount(1)
         self.conn_tree.itemDoubleClicked.connect(self.on_tree_item_double_clicked)
         self.conn_tree.itemClicked.connect(self.on_tree_item_clicked)
+        self.conn_tree.itemExpanded.connect(self.on_tree_item_expanded)
         self.conn_tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.conn_tree.customContextMenuRequested.connect(self.show_context_menu)
         self.conn_tree.setAnimated(True)
@@ -1568,16 +2185,16 @@ class MainWindow(QMainWindow):
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(8)
         
-        add_btn = QPushButton("➕ 新建")
-        add_btn.setToolTip("新建数据库连接 (Ctrl+N)")
-        add_btn.clicked.connect(self.new_connection)
-        btn_layout.addWidget(add_btn)
+        self.left_add_btn = QPushButton("➕ " + self.tr('menu_new_connection'))
+        self.left_add_btn.setToolTip(self.tr('new_connection_tooltip'))
+        self.left_add_btn.clicked.connect(self.new_connection)
+        btn_layout.addWidget(self.left_add_btn)
 
-        refresh_btn = QPushButton("🔄")
-        refresh_btn.setToolTip("刷新连接列表")
-        refresh_btn.clicked.connect(self.refresh_connections)
-        refresh_btn.setFixedWidth(44)
-        btn_layout.addWidget(refresh_btn)
+        self.left_refresh_btn = QPushButton("🔄")
+        self.left_refresh_btn.setToolTip(self.tr('refresh_tooltip'))
+        self.left_refresh_btn.clicked.connect(self.refresh_connections)
+        self.left_refresh_btn.setFixedWidth(44)
+        btn_layout.addWidget(self.left_refresh_btn)
 
         layout.addLayout(btn_layout)
 
@@ -1590,7 +2207,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(5, 5, 5, 5)
 
         # 连接状态显示
-        self.connection_status = QLabel("⚠ 未连接数据库")
+        self.connection_status = QLabel(self.tr('status_not_connected'))
         self.connection_status.setStyleSheet(
             "QLabel { background-color: #fff3cd; color: #856404; padding: 5px; border-radius: 3px; }"
         )
@@ -1603,12 +2220,13 @@ class MainWindow(QMainWindow):
         
         # 标签页工具栏
         tabs_toolbar = QHBoxLayout()
-        tabs_toolbar.addWidget(QLabel("查询窗口:"))
+        self.query_window_label = QLabel(self.tr('query_window') + ":")
+        tabs_toolbar.addWidget(self.query_window_label)
         
-        new_query_btn = QPushButton("+ 新建查询")
-        new_query_btn.clicked.connect(self.new_query_tab)
-        new_query_btn.setStyleSheet("padding: 4px 8px;")
-        tabs_toolbar.addWidget(new_query_btn)
+        self.new_query_btn = QPushButton(self.tr('new_query'))
+        self.new_query_btn.clicked.connect(self.new_query_tab)
+        self.new_query_btn.setStyleSheet("padding: 4px 8px;")
+        tabs_toolbar.addWidget(self.new_query_btn)
         tabs_toolbar.addStretch()
         query_tabs_layout.addLayout(tabs_toolbar)
         
@@ -1618,6 +2236,7 @@ class MainWindow(QMainWindow):
         self.query_tabs.tabCloseRequested.connect(self.close_query_tab)
         self.query_tabs.setContextMenuPolicy(Qt.CustomContextMenu)
         self.query_tabs.customContextMenuRequested.connect(self.show_query_tab_context_menu)
+        self.query_tabs.currentChanged.connect(self.on_query_tab_changed)
         query_tabs_layout.addWidget(self.query_tabs)
         
         # 创建垂直分割器，分隔查询标签页和结果区域
@@ -1629,8 +2248,8 @@ class MainWindow(QMainWindow):
         result_layout = QVBoxLayout(result_widget)
         result_layout.setContentsMargins(0, 0, 0, 0)
         
-        result_label = QLabel("查询结果:")
-        result_layout.addWidget(result_label)
+        self.result_label = QLabel(self.tr('result_tabs') + ":")
+        result_layout.addWidget(self.result_label)
 
         self.result_tabs = QTabWidget()
         self.result_tabs.setTabsClosable(True)
@@ -1667,129 +2286,83 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(12)
         
-        # 标题区域
+        # 标题区域 - SQLiteStudio 风格
         title_widget = QWidget()
         title_widget.setStyleSheet("""
             QWidget {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #7c3aed, stop:1 #a855f7);
-                border-radius: 8px;
-                padding: 12px;
+                background-color: #e8e8e8;
+                border: 1px solid #a0a0a0;
+                border-radius: 2px;
+                padding: 4px;
             }
         """)
-        title_layout = QVBoxLayout(title_widget)
-        title_layout.setContentsMargins(0, 0, 0, 0)
-        title_layout.setSpacing(4)
-        
-        title = QLabel("✨ AI 助手")
-        title.setStyleSheet("font-weight: bold; font-size: 16px; color: white;")
-        
-        info_label = QLabel("用自然语言描述查询需求，AI 将自动生成 SQL")
-        info_label.setStyleSheet("color: rgba(255, 255, 255, 0.9); font-size: 12px;")
-        info_label.setWordWrap(True)
-        
-        title_layout.addWidget(title)
-        title_layout.addWidget(info_label)
+        title_layout = QHBoxLayout(title_widget)
+        title_layout.setContentsMargins(5, 2, 5, 2)
+
+        self.ai_title_label = QLabel("✨ " + self.tr('ai_assistant_title'))
+        self.ai_title_label.setStyleSheet("font-weight: bold; font-size: 12px; color: #333333;")
+
+        title_layout.addWidget(self.ai_title_label)
         layout.addWidget(title_widget)
         
         # 对话历史区域
-        history_label = QLabel("💬 对话历史")
-        history_label.setStyleSheet("font-weight: bold; font-size: 13px; color: #374151; margin-top: 5px;")
-        layout.addWidget(history_label)
-        
+        self.ai_history_label = QLabel("💬 " + self.tr('ai_chat_history'))
+        self.ai_history_label.setStyleSheet("font-weight: bold; font-size: 11px; color: #333333; margin-top: 3px;")
+        layout.addWidget(self.ai_history_label)
+
         self.ai_history = QTextEdit()
         self.ai_history.setReadOnly(True)
-        self.ai_history.setPlaceholderText("对话历史为空...")
+        self.ai_history.setPlaceholderText(self.tr('ai_history_empty'))
         self.ai_history.setStyleSheet("""
             QTextEdit {
                 background-color: #ffffff;
-                border: 2px solid #e5e7eb;
-                border-radius: 8px;
-                padding: 12px;
-                font-size: 13px;
-                line-height: 1.5;
+                border: 1px solid #a0a0a0;
+                border-radius: 2px;
+                padding: 5px;
+                font-size: 11px;
+                line-height: 1.4;
             }
         """)
         layout.addWidget(self.ai_history, 1)
-        
+
         # 输入区域
-        input_label = QLabel("✏️ 输入需求")
-        input_label.setStyleSheet("font-weight: bold; font-size: 13px; color: #374151; margin-top: 5px;")
-        layout.addWidget(input_label)
-        
+        self.ai_input_label = QLabel("✏️ " + self.tr('ai_input_label'))
+        self.ai_input_label.setStyleSheet("font-weight: bold; font-size: 11px; color: #333333; margin-top: 3px;")
+        layout.addWidget(self.ai_input_label)
+
         # 多行输入框
         self.ai_input = QTextEdit()
-        self.ai_input.setPlaceholderText(
-            "例如：\n"
-            "• 查询年龄大于18岁的所有用户\n"
-            "• 统计每个部门的员工数量\n"
-            "• 查找最近7天的订单记录"
-        )
-        self.ai_input.setMinimumHeight(90)
-        self.ai_input.setMaximumHeight(120)
+        self.ai_input.setPlaceholderText(self.tr('ai_input_placeholder'))
+        self.ai_input.setMinimumHeight(50)
+        self.ai_input.setMaximumHeight(70)
         self.ai_input.setStyleSheet("""
             QTextEdit {
                 background-color: #ffffff;
-                border: 2px solid #e5e7eb;
-                border-radius: 8px;
-                padding: 10px;
-                font-size: 13px;
+                border: 1px solid #a0a0a0;
+                border-radius: 2px;
+                padding: 5px;
+                font-size: 11px;
             }
             QTextEdit:focus {
-                border: 2px solid #7c3aed;
+                border: 1px solid #808080;
             }
         """)
         layout.addWidget(self.ai_input)
-        
+
         # 按钮区域
         btn_layout = QHBoxLayout()
-        btn_layout.setSpacing(10)
-        
+        btn_layout.setSpacing(8)
+
         # 清空按钮
-        clear_btn = QPushButton("🗑️ 清空")
-        clear_btn.clicked.connect(self.clear_ai_history)
-        clear_btn.setFixedHeight(40)
-        clear_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #ffffff;
-                color: #6b7280;
-                border: 2px solid #e5e7eb;
-                padding: 0 20px;
-                border-radius: 8px;
-                font-weight: 600;
-                font-size: 13px;
-            }
-            QPushButton:hover {
-                background-color: #f9fafb;
-                border-color: #d1d5db;
-            }
-        """)
-        btn_layout.addWidget(clear_btn)
-        
+        self.ai_clear_btn = QPushButton("🗑️ " + self.tr('clear'))
+        self.ai_clear_btn.clicked.connect(self.clear_ai_history)
+        self.ai_clear_btn.setFixedHeight(28)
+        btn_layout.addWidget(self.ai_clear_btn)
+
         # 生成按钮
-        self.ai_generate_btn = QPushButton("✨ 生成 SQL")
+        self.ai_generate_btn = QPushButton("✨ " + self.tr('ai_generate_sql'))
         self.ai_generate_btn.clicked.connect(self.generate_sql_from_ai)
-        self.ai_generate_btn.setFixedHeight(40)
-        self.ai_generate_btn.setStyleSheet("""
-            QPushButton {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #7c3aed, stop:1 #a855f7);
-                color: white;
-                font-weight: 600;
-                font-size: 13px;
-                padding: 0 24px;
-                border-radius: 8px;
-                border: none;
-            }
-            QPushButton:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #6d28d9, stop:1 #9333ea);
-            }
-            QPushButton:disabled {
-                background-color: #e5e7eb;
-                color: #9ca3af;
-            }
-        """)
+        self.ai_generate_btn.setFixedHeight(28)
         btn_layout.addWidget(self.ai_generate_btn, 1)
         
         layout.addLayout(btn_layout)
@@ -1804,27 +2377,27 @@ class MainWindow(QMainWindow):
         if dialog.exec_() == QDialog.Accepted:
             data = dialog.get_connection_data()
             if not data['name']:
-                QMessageBox.warning(self, "警告", "请输入连接名称")
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_enter_connection_name'))
                 return
 
             # 保存到 SQLite 数据库
             if self.config_manager.save_connection(data):
                 self.connections[data['name']] = data
                 self.refresh_connections()
-                self.status_bar.showMessage(f"✓ 连接 '{data['name']}' 已保存")
+                self.status_bar.showMessage(self.tr('msg_connection_saved_status', data['name']))
             else:
-                QMessageBox.critical(self, "错误", "保存连接失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_save_connection_failed'))
 
     def edit_connection(self):
         """编辑连接"""
         current_item = self.conn_tree.currentItem()
         if not current_item:
-            QMessageBox.warning(self, "警告", "请选择要编辑的连接")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_select_connection_to_edit'))
             return
         
         data = current_item.data(0, Qt.UserRole)
         if not data or data.get('type') != 'connection':
-            QMessageBox.warning(self, "警告", "请选择一个连接")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_select_connection'))
             return
         
         name = data['name']
@@ -1850,25 +2423,25 @@ class MainWindow(QMainWindow):
                 
                 # 如果当前连接的是被编辑的连接，需要重新连接
                 if self.current_connector:
-                    self.status_bar.showMessage("连接配置已更新，请重新连接")
+                    self.status_bar.showMessage(self.tr('msg_connection_updated_reconnect'))
             else:
-                QMessageBox.critical(self, "错误", "保存连接失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_save_connection_failed'))
 
     def delete_connection(self):
         """删除连接"""
         current_item = self.conn_tree.currentItem()
         if not current_item:
-            QMessageBox.warning(self, "警告", "请选择要删除的连接")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_select_connection_to_delete'))
             return
         
         data = current_item.data(0, Qt.UserRole)
         if not data or data.get('type') != 'connection':
-            QMessageBox.warning(self, "警告", "请选择一个连接")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_select_connection'))
             return
         
         name = data['name']
         reply = QMessageBox.question(
-            self, "确认删除", f"确定要删除连接 '{name}' 吗？",
+            self, self.tr('dialog_confirm'), self.tr('msg_confirm_delete', name),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -1904,9 +2477,9 @@ class MainWindow(QMainWindow):
                         self.load_file_action.setEnabled(False)
                 
                 self.refresh_connections()
-                self.status_bar.showMessage(f"连接 '{name}' 已删除")
+                self.status_bar.showMessage(self.tr('msg_connection_deleted_status', name))
             else:
-                QMessageBox.critical(self, "错误", "删除连接失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_delete_connection_failed'))
 
     def refresh_connections(self):
         """刷新连接列表"""
@@ -1936,7 +2509,7 @@ class MainWindow(QMainWindow):
         data = item.data(0, Qt.UserRole)
         if not data:
             return
-        
+
         # 如果是连接节点且被展开，加载数据库对象
         if data.get('type') == 'connection' and item.isExpanded():
             # 检查是否已加载（没有占位符）
@@ -1944,13 +2517,77 @@ class MainWindow(QMainWindow):
                 first_child_data = item.child(0).data(0, Qt.UserRole)
                 if first_child_data and first_child_data.get('type') == 'placeholder':
                     self.load_database_objects(item, data['name'])
-        
-        # 如果是表节点且被展开，加载列
-        elif data.get('type') == 'table' and item.isExpanded():
+
+        # 如果是表节点，检查是否有列占位符
+        elif data.get('type') == 'table':
+            connection_name = data.get('connection')
+            db_name = data.get('database')
+            if connection_name and db_name:
+                self.last_selected_database_by_connection[connection_name] = db_name
+            if not item.isExpanded():
+                item.setExpanded(True)
             if item.childCount() > 0:
                 first_child_data = item.child(0).data(0, Qt.UserRole)
                 if first_child_data and first_child_data.get('type') == 'column_placeholder':
-                    self.load_table_columns(item, data['name'])
+                    self.load_table_columns(item, data.get('name', ''), data.get('connection'), data.get('database'))
+
+        # 如果是视图节点，检查是否有列占位符
+        elif data.get('type') == 'view':
+            connection_name = data.get('connection')
+            db_name = data.get('database')
+            if connection_name and db_name:
+                self.last_selected_database_by_connection[connection_name] = db_name
+            if not item.isExpanded():
+                item.setExpanded(True)
+            if item.childCount() > 0:
+                first_child_data = item.child(0).data(0, Qt.UserRole)
+                if first_child_data and first_child_data.get('type') == 'column_placeholder':
+                    self.load_table_columns(item, data.get('name', ''), data.get('connection'), data.get('database'))
+
+        elif data.get('type') == 'database':
+            if not item.isExpanded():
+                item.setExpanded(True)
+            db_name = data.get('name')
+            connection_name = data.get('connection')
+            if connection_name and db_name:
+                self.last_selected_database_by_connection[connection_name] = db_name
+                if connection_name in self.active_connectors:
+                    self.current_connector = self.active_connectors[connection_name]
+                    current_query_tab = self.get_current_query_tab()
+                    if current_query_tab:
+                        current_query_tab.connection_name = connection_name
+                        config = self.connections.get(connection_name, {})
+                        host = config.get('host', '')
+                        port = config.get('port', '')
+                        current_query_tab.update_connection_status(f"✓ 已连接: {db_name} @ {host}:{port}")
+
+    def on_tree_item_expanded(self, item):
+        """树节点展开事件 - 展开时加载下一级元素"""
+        data = item.data(0, Qt.UserRole)
+        if not data:
+            return
+
+        item_type = data.get('type')
+
+        if item_type == 'connection':
+            if item.childCount() > 0:
+                first_child_data = item.child(0).data(0, Qt.UserRole)
+                if first_child_data and first_child_data.get('type') == 'placeholder':
+                    self.load_database_objects(item, data.get('name'))
+            return
+
+        if item_type == 'database':
+            if item.childCount() > 0:
+                first_child_data = item.child(0).data(0, Qt.UserRole)
+                if first_child_data and first_child_data.get('type') == 'placeholder':
+                    self.load_database_objects_for_db(item, data)
+            return
+
+        if item_type in ['table', 'view']:
+            if item.childCount() > 0:
+                first_child_data = item.child(0).data(0, Qt.UserRole)
+                if first_child_data and first_child_data.get('type') == 'column_placeholder':
+                    self.load_table_columns(item, data.get('name', ''), data.get('connection'), data.get('database'))
     
     def on_tree_item_double_clicked(self, item, column):
         """双击树节点 - 连接数据库、加载数据库对象或插入对象名"""
@@ -1964,98 +2601,20 @@ class MainWindow(QMainWindow):
             # 连接成功后自动展开
             item.setExpanded(True)
         elif data.get('type') == 'database':
-            # 双击数据库节点 - 加载该数据库的表和视图
-            self.load_database_objects_for_db(item, data)
+            # 双击数据库节点 - 展开并触发加载表/视图
+            item.setExpanded(not item.isExpanded())
         elif data.get('type') in ['table', 'view']:
-            # 双击表或视图 - 生成 SELECT 查询（支持跨库格式）
-            table_name = data.get('name', '')
-            if table_name:
-                # 获取父节点信息以构建完整的表路径
-                parent = item.parent()
-                full_table_name = table_name
-                conn_name = None
-                db_name = None
-                
-                # 首先检查是否是 DuckDB 连接（通过活动连接判断）
-                is_duckdb = False
-                temp_parent = parent
-                temp_conn_name = None
-                
-                # 向上查找连接节点
-                while temp_parent:
-                    temp_data = temp_parent.data(0, Qt.UserRole)
-                    if temp_data and temp_data.get('type') == 'connection':
-                        temp_conn_name = temp_data.get('name', '')
-                        break
-                    temp_parent = temp_parent.parent()
-                
-                # 检查活动连接器的类型
-                if temp_conn_name and temp_conn_name in self.active_connectors:
-                    connector = self.active_connectors[temp_conn_name]
-                    if hasattr(connector, 'get_database_type'):
-                        is_duckdb = connector.get_database_type() == 'DuckDB'
-                
-                # DuckDB 的表/视图直接使用表名，不需要三段式引用
-                if is_duckdb:
-                    escaped_table = self.escape_identifier(table_name)
-                    query = f"SELECT * FROM {escaped_table} LIMIT 100;"
-                    current_tab = self.query_tabs.currentWidget()
-                    if current_tab and hasattr(current_tab, 'sql_editor'):
-                        current_tab.sql_editor.setPlainText(query)
-                        current_tab.sql_editor.setFocus()
-                    return
-                
-                # 普通表名（非DuckDB），始终构建完整的三段式引用：连接名.数据库名.表名
-                if parent:
-                    parent_data = parent.data(0, Qt.UserRole)
-                    
-                    # 情况1：父节点是数据库节点（在数据库列表下的表）
-                    if parent_data and parent_data.get('type') == 'database':
-                        db_name = parent_data.get('name', '')
-                        # 再往上找连接节点
-                        conn_parent = parent.parent()
-                        if conn_parent:
-                            conn_data = conn_parent.data(0, Qt.UserRole)
-                            if conn_data and conn_data.get('type') == 'connection':
-                                conn_name = conn_data.get('name', '')
-                    
-                    # 情况2：父节点是 "表" 分类节点
-                    elif parent_data and parent_data.get('type') == 'category' and parent_data.get('category') == 'tables':
-                        # 往上找数据库节点
-                        db_parent = parent.parent()
-                        if db_parent:
-                            db_data = db_parent.data(0, Qt.UserRole)
-                            if db_data and db_data.get('type') == 'database':
-                                db_name = db_data.get('name', '')
-                                # 再往上找连接节点
-                                conn_parent = db_parent.parent()
-                                if conn_parent:
-                                    conn_data = conn_parent.data(0, Qt.UserRole)
-                                    if conn_data and conn_data.get('type') == 'connection':
-                                        conn_name = conn_data.get('name', '')
-                    
-                    # 情况3：父节点直接是连接节点（直接在连接下的表）
-                    elif parent_data and parent_data.get('type') == 'connection':
-                        conn_name = parent_data.get('name', '')
-                        if conn_name in self.connections:
-                            config = self.connections[conn_name]
-                            db_name = config.get('database', '')
-                
-                # 构建完整的三段式引用
-                if conn_name and db_name:
-                    full_table_name = f"{self.escape_identifier(conn_name)}.{self.escape_identifier(db_name)}.{self.escape_identifier(table_name)}"
-                elif conn_name:
-                    full_table_name = f"{self.escape_identifier(conn_name)}.{self.escape_identifier(table_name)}"
-                else:
-                    # 没有找到连接名，直接转义表名
-                    full_table_name = self.escape_identifier(table_name)
-
-                query = f"SELECT * FROM {full_table_name} LIMIT 100;"
-                # 获取当前活动的查询标签页
-                current_tab = self.query_tabs.currentWidget()
-                if current_tab and hasattr(current_tab, 'sql_editor'):
-                    current_tab.sql_editor.setPlainText(query)
-                    current_tab.sql_editor.setFocus()
+            # 双击表或视图 - 展开并加载字段信息
+            # 如果已展开，则折叠；如果未展开，则展开并加载列
+            if not item.isExpanded():
+                item.setExpanded(True)
+                # 强制触发列加载
+                if item.childCount() > 0:
+                    first_child_data = item.child(0).data(0, Qt.UserRole)
+                    if first_child_data and first_child_data.get('type') == 'column_placeholder':
+                        self.load_table_columns(item, data.get('name', ''), data.get('connection'), data.get('database'))
+            else:
+                item.setExpanded(False)
         elif data.get('type') in ['function', 'procedure']:
             # 双击函数或存储过程 - 插入对象名
             object_name = item.text(0)
@@ -2078,7 +2637,7 @@ class MainWindow(QMainWindow):
         try:
             # 检查是否已经连接
             if name in self.active_connectors:
-                self.status_bar.showMessage(f"⚠ 连接 '{name}' 已经激活")
+                self.status_bar.showMessage(self.tr('msg_connection_already_active', name))
                 return
             
             # 创建新连接（不断开其他连接，支持多连接）
@@ -2128,7 +2687,7 @@ class MainWindow(QMainWindow):
                             success_load, msg_load = False, "不支持的文件格式"
                         
                         if not success_load:
-                            QMessageBox.warning(self, "警告", f"文件加载失败: {msg_load}")
+                            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_file_load_failed', msg_load))
                             success = False
                             message = msg_load
                         else:
@@ -2137,7 +2696,7 @@ class MainWindow(QMainWindow):
                     connector = DuckDBConnector(database_path)
                     success, message = connector.connect()
             else:
-                QMessageBox.critical(self, "错误", f"不支持的数据库类型: {db_type}")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_unsupported_db_type', db_type))
                 return
 
             if success:
@@ -2184,11 +2743,15 @@ class MainWindow(QMainWindow):
                 self.connection_status.setStyleSheet(
                     "QLabel { background-color: #d4edda; color: #155724; padding: 5px; border-radius: 3px; font-weight: bold; }"
                 )
-                self.status_bar.showMessage(f"✓ 已连接到: {name}")
+                self.status_bar.showMessage(self.tr('msg_connected_to_name', name))
+                current_query_tab = self.get_current_query_tab()
+                if current_query_tab:
+                    current_query_tab.connection_name = name
+                    current_query_tab.update_connection_status(self._build_connection_status_text(name))
                 # 移除弹框提示，状态栏已经显示了连接信息
                 # QMessageBox.information(self, "连接成功", msg_text)
             else:
-                QMessageBox.critical(self, "连接失败", message)
+                QMessageBox.critical(self, self.tr('dialog_error'), message)
                 self.current_connector = None
                 self.connection_status.setText("⚠ 未连接数据库")
                 self.connection_status.setStyleSheet(
@@ -2196,7 +2759,7 @@ class MainWindow(QMainWindow):
                 )
 
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"连接出错: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_connection_error', str(e)))
             self.current_connector = None
             self.connection_status.setText("⚠ 未连接数据库")
             self.connection_status.setStyleSheet(
@@ -2277,9 +2840,9 @@ class MainWindow(QMainWindow):
                 empty_item = QTreeWidgetItem(parent_item)
                 empty_item.setText(0, "📭 暂无表或视图")
                 empty_item.setForeground(0, QColor("#999999"))
-                self.status_bar.showMessage(f"✓ 数据库为空，请使用'📁 加载文件'导入数据")
+                self.status_bar.showMessage(self.tr('msg_database_empty_use_load_file'))
             else:
-                self.status_bar.showMessage(f"✓ 加载了 {len(tables)} 个表/视图")
+                self.status_bar.showMessage(self.tr('msg_loaded_tables_views', len(tables)))
             
             # 确保父节点保持展开状态
             parent_item.setExpanded(True)
@@ -2288,23 +2851,38 @@ class MainWindow(QMainWindow):
             error_item = QTreeWidgetItem(parent_item)
             error_item.setText(0, f"❌ 加载失败: {str(e)}")
             error_item.setForeground(0, QColor("#d32f2f"))
-            self.status_bar.showMessage(f"✗ 加载数据库对象失败: {str(e)}")
+            self.status_bar.showMessage(self.tr('msg_load_db_objects_failed', str(e)))
     
-    def load_table_columns(self, table_item, table_name):
+    def load_table_columns(self, table_item, table_name, connection_name=None, database_name=None):
         """加载表的列信息"""
         table_item.takeChildren()  # 清除占位符
         
-        if not self.current_connector:
+        data = table_item.data(0, Qt.UserRole) or {}
+        resolved_connection_name = connection_name or data.get('connection')
+        resolved_database_name = database_name or data.get('database')
+
+        connector = None
+        if resolved_connection_name and resolved_connection_name in self.active_connectors:
+            connector = self.active_connectors[resolved_connection_name]
+        else:
+            connector = self.current_connector
+
+        if not connector:
             return
+
+        self.current_connector = connector
         
         try:
-            connection = self.current_connector.get_connection()
+            connection = connector.get_connection()
             cursor = connection.cursor()
             
             # 获取数据库类型
             db_type = "MySQL"
-            if hasattr(self.current_connector, 'get_database_type'):
-                db_type = self.current_connector.get_database_type()
+            if hasattr(connector, 'get_database_type'):
+                db_type = connector.get_database_type()
+
+            if db_type in ['MySQL', 'StarRocks'] and resolved_database_name:
+                cursor.execute(f"USE `{resolved_database_name}`")
             
             # 获取当前数据库名（用于正确的表引用）
             current_db = None
@@ -2373,7 +2951,7 @@ class MainWindow(QMainWindow):
             
             # 创建数据库节点
             databases_node = QTreeWidgetItem(parent_item)
-            databases_node.setText(0, "数据库列表")
+            databases_node.setText(0, self.tr('databases_list'))
             databases_node.setIcon(0, self.icon_database)
             databases_node.setData(0, Qt.UserRole, {'type': 'category', 'category': 'databases'})
             
@@ -2404,7 +2982,7 @@ class MainWindow(QMainWindow):
                 placeholder.setData(0, Qt.UserRole, {'type': 'placeholder'})
             
             databases_node.setExpanded(True)
-            self.status_bar.showMessage(f"加载了 {len(databases)} 个数据库")
+            self.status_bar.showMessage(self.tr('msg_loaded_n_databases', len(databases)))
             
             # 确保父节点保持展开状态
             parent_item.setExpanded(True)
@@ -2454,7 +3032,7 @@ class MainWindow(QMainWindow):
             
             # 加载表
             tables_node = QTreeWidgetItem(db_item)
-            tables_node.setText(0, "表")
+            tables_node.setText(0, self.tr('tables'))
             tables_node.setIcon(0, self.icon_table)
             tables_node.setData(0, Qt.UserRole, {'type': 'category', 'category': 'tables'})
             
@@ -2471,12 +3049,15 @@ class MainWindow(QMainWindow):
                     'database': db_name,
                     'connection': connection_name
                 })
+                col_placeholder = QTreeWidgetItem(table_item)
+                col_placeholder.setHidden(True)
+                col_placeholder.setData(0, Qt.UserRole, {'type': 'column_placeholder', 'table': table[0]})
             
             tables_node.setExpanded(True)
             
             # 加载视图
             views_node = QTreeWidgetItem(db_item)
-            views_node.setText(0, "视图")
+            views_node.setText(0, self.tr('views'))
             views_node.setIcon(0, self.icon_view)
             views_node.setData(0, Qt.UserRole, {'type': 'category', 'category': 'views'})
             
@@ -2493,6 +3074,9 @@ class MainWindow(QMainWindow):
                     'database': db_name,
                     'connection': connection_name
                 })
+                col_placeholder = QTreeWidgetItem(view_item)
+                col_placeholder.setHidden(True)
+                col_placeholder.setData(0, Qt.UserRole, {'type': 'column_placeholder', 'table': view[0]})
             
             if views:
                 views_node.setExpanded(True)
@@ -2505,12 +3089,12 @@ class MainWindow(QMainWindow):
             if views:
                 views_node.setExpanded(True)
             
-            self.status_bar.showMessage(f"✓ 加载了数据库 '{db_name}': {len(tables)} 个表, {len(views)} 个视图")
+            self.status_bar.showMessage(self.tr('msg_loaded_database_summary', db_name, len(tables), len(views)))
             
         except Exception as e:
             error_item = QTreeWidgetItem(db_item)
             error_item.setText(0, f"加载失败: {str(e)}")
-            self.status_bar.showMessage(f"✗ 加载数据库对象失败: {str(e)}")
+            self.status_bar.showMessage(self.tr('msg_load_db_objects_failed', str(e)))
     
     def show_context_menu(self, pos):
         """显示右键菜单"""
@@ -2546,28 +3130,28 @@ class MainWindow(QMainWindow):
         
         if is_connected:
             # 已连接，显示刷新和断开选项
-            refresh_action = QAction("刷新", self)
+            refresh_action = QAction(self.tr('context_refresh'), self)
             refresh_action.triggered.connect(lambda: self.refresh_database_objects(item, name))
             menu.addAction(refresh_action)
             
-            disconnect_action = QAction("断开连接", self)
+            disconnect_action = QAction(self.tr('context_disconnect'), self)
             disconnect_action.triggered.connect(lambda: self.disconnect_database(name))
             menu.addAction(disconnect_action)
             
             menu.addSeparator()
         else:
             # 未连接，显示连接选项
-            connect_action = QAction("连接", self)
+            connect_action = QAction(self.tr('context_connect'), self)
             connect_action.triggered.connect(lambda: self.connect_to_database(item))
             menu.addAction(connect_action)
             
             menu.addSeparator()
 
-        edit_action = QAction("编辑", self)
+        edit_action = QAction(self.tr('context_edit'), self)
         edit_action.triggered.connect(self.edit_connection)
         menu.addAction(edit_action)
 
-        delete_action = QAction("删除", self)
+        delete_action = QAction(self.tr('context_delete'), self)
         delete_action.triggered.connect(self.delete_connection)
         menu.addAction(delete_action)
 
@@ -2581,26 +3165,33 @@ class MainWindow(QMainWindow):
         menu = QMenu()
 
         # 使用此数据库
-        use_action = QAction(f"使用数据库 '{db_name}'", self)
+        use_action = QAction(f"{self.tr('context_use_database')} '{db_name}'", self)
         use_action.triggered.connect(lambda: self.use_database(connection_name, db_name))
         menu.addAction(use_action)
 
         menu.addSeparator()
 
+        # 刷新数据库对象
+        refresh_action = QAction(self.tr('context_refresh'), self)
+        refresh_action.triggered.connect(lambda: self.refresh_database_node(item, connection_name, db_name))
+        menu.addAction(refresh_action)
+
+        menu.addSeparator()
+
         # 查看数据库信息
-        info_action = QAction("查看数据库信息", self)
+        info_action = QAction(self.tr('context_database_info'), self)
         info_action.triggered.connect(lambda: self.show_database_info(db_name))
         menu.addAction(info_action)
 
         menu.addSeparator()
 
         # 导出数据库结构
-        export_schema_action = QAction("导出数据库结构", self)
+        export_schema_action = QAction(self.tr('context_export_schema'), self)
         export_schema_action.triggered.connect(lambda: self.export_database_schema(connection_name, db_name))
         menu.addAction(export_schema_action)
 
         # 导出数据库结构和数据
-        export_all_action = QAction("导出数据库结构和数据", self)
+        export_all_action = QAction(self.tr('context_export_schema_data'), self)
         export_all_action.triggered.connect(lambda: self.export_database_schema_and_data(connection_name, db_name))
         menu.addAction(export_all_action)
 
@@ -2609,17 +3200,39 @@ class MainWindow(QMainWindow):
     def use_database(self, connection_name, db_name):
         """切换到指定的数据库"""
         if connection_name not in self.active_connectors:
-            QMessageBox.warning(self, "警告", f"连接 '{connection_name}' 未激活")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', connection_name))
             return
         
         try:
             connector = self.active_connectors[connection_name]
+            if hasattr(connector, 'get_database_type'):
+                db_type = connector.get_database_type()
+            else:
+                db_type = "MySQL"
+
+            if db_type not in ['MySQL', 'StarRocks']:
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_db_type_switch_not_supported'))
+                return
+
             connection = connector.get_connection()
-            cursor = connection.cursor()
-            
-            # 切换数据库
-            cursor.execute(f"USE `{db_name}`")
-            cursor.close()
+            if not connection:
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_get_connection_handle_failed', connection_name))
+                return
+
+            try:
+                if hasattr(connection, 'select_db'):
+                    connection.select_db(db_name)
+                else:
+                    cursor = connection.cursor()
+                    cursor.execute(f"USE {self.escape_identifier(db_name)}")
+                    cursor.close()
+            except Exception:
+                cursor = connection.cursor()
+                cursor.execute(f"USE {self.escape_identifier(db_name)}")
+                cursor.close()
+
+            if hasattr(connector, 'config') and isinstance(connector.config, dict):
+                connector.config['database'] = db_name
             
             # 更新配置中的数据库名
             if connection_name in self.connections:
@@ -2638,11 +3251,25 @@ class MainWindow(QMainWindow):
                 if child_data and child_data.get('name') == connection_name:
                     self.load_database_objects(child, connection_name)
                     break
+
+            self.current_connector = connector
+
+            config = self.connections.get(connection_name, {})
+            if db_type in ['MySQL', 'StarRocks']:
+                status_text = f"✓ 已连接: {db_name} @ {config.get('host', '')}:{config.get('port', '')}"
+            else:
+                status_text = f"✓ 已连接: {connection_name}"
+            if hasattr(self, 'connection_status') and self.connection_status:
+                self.connection_status.setText(status_text)
+            current_query_tab = self.get_current_query_tab()
+            if current_query_tab:
+                current_query_tab.connection_name = connection_name
+                current_query_tab.update_connection_status(status_text)
             
-            self.status_bar.showMessage(f"✓ 已切换到数据库: {db_name}")
+            self.status_bar.showMessage(self.tr('msg_switched_to_database', db_name))
             
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"切换数据库失败: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_switch_database_failed_generic', str(e)))
     
     def show_database_info(self, db_name):
         """显示数据库信息"""
@@ -2662,7 +3289,7 @@ GROUP BY TABLE_SCHEMA;
     def export_database_schema(self, connection_name: str, db_name: str):
         """导出数据库结构（DDL）"""
         if connection_name not in self.active_connectors:
-            QMessageBox.warning(self, "警告", f"连接 '{connection_name}' 未激活")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', connection_name))
             return
 
         # 选择保存文件
@@ -2683,7 +3310,7 @@ GROUP BY TABLE_SCHEMA;
             exporter = DatabaseExporter(connector)
 
             # 显示进度提示
-            self.status_bar.showMessage(f"正在导出数据库结构: {db_name}...")
+            self.status_bar.showMessage(self.tr('msg_exporting_schema', db_name))
             QApplication.processEvents()
 
             # 导出结构
@@ -2693,29 +3320,28 @@ GROUP BY TABLE_SCHEMA;
             if exporter.save_to_file(sql_content, file_path):
                 QMessageBox.information(
                     self,
-                    "导出成功",
-                    f"数据库结构已成功导出到:\n{file_path}"
+                    self.tr('dialog_success'),
+                    self.tr('msg_export_schema_saved_to', file_path)
                 )
-                self.status_bar.showMessage(f"✓ 数据库结构导出成功: {file_path}")
+                self.status_bar.showMessage(self.tr('msg_export_schema_success', file_path))
             else:
-                QMessageBox.critical(self, "错误", "保存文件失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_save_file_failed'))
 
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"导出数据库结构失败:\n{str(e)}")
-            self.status_bar.showMessage(f"✗ 导出失败: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_export_schema_failed', str(e)))
+            self.status_bar.showMessage(self.tr('msg_export_failed_status', str(e)))
 
     def export_database_schema_and_data(self, connection_name: str, db_name: str):
         """导出数据库结构和数据（DDL + DML）"""
         if connection_name not in self.active_connectors:
-            QMessageBox.warning(self, "警告", f"连接 '{connection_name}' 未激活")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', connection_name))
             return
 
         # 确认操作
         reply = QMessageBox.question(
             self,
-            "确认导出",
-            f"确定要导出数据库 '{db_name}' 的结构和数据吗？\n\n"
-            f"注意：如果数据库包含大量数据，这可能需要较长时间。",
+            self.tr('dialog_confirm'),
+            self.tr('msg_confirm_export_schema_data', db_name),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -2740,7 +3366,7 @@ GROUP BY TABLE_SCHEMA;
             exporter = DatabaseExporter(connector)
 
             # 显示进度提示
-            self.status_bar.showMessage(f"正在导出数据库结构和数据: {db_name}...")
+            self.status_bar.showMessage(self.tr('msg_exporting_schema_data', db_name))
             QApplication.processEvents()
 
             # 导出结构和数据
@@ -2750,16 +3376,16 @@ GROUP BY TABLE_SCHEMA;
             if exporter.save_to_file(sql_content, file_path):
                 QMessageBox.information(
                     self,
-                    "导出成功",
-                    f"数据库结构和数据已成功导出到:\n{file_path}"
+                    self.tr('dialog_success'),
+                    self.tr('msg_export_schema_data_saved_to', file_path)
                 )
-                self.status_bar.showMessage(f"✓ 数据库结构和数据导出成功: {file_path}")
+                self.status_bar.showMessage(self.tr('msg_export_schema_data_success', file_path))
             else:
-                QMessageBox.critical(self, "错误", "保存文件失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_save_file_failed'))
 
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"导出数据库结构和数据失败:\n{str(e)}")
-            self.status_bar.showMessage(f"✗ 导出失败: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_export_schema_data_failed', str(e)))
+            self.status_bar.showMessage(self.tr('msg_export_failed_status', str(e)))
 
     def show_table_context_menu(self, pos, item, data):
         """显示表/视图的右键菜单"""
@@ -2769,38 +3395,38 @@ GROUP BY TABLE_SCHEMA;
         menu = QMenu()
         
         # 查询数据
-        query_action = QAction("查询数据 (前100行)", self)
+        query_action = QAction(self.tr('context_query_data'), self)
         query_action.triggered.connect(lambda: self.query_table_data(table_name))
         menu.addAction(query_action)
         
         # 查询全部
-        query_all_action = QAction("查询全部数据", self)
+        query_all_action = QAction(self.tr('context_query_all'), self)
         query_all_action.triggered.connect(lambda: self.query_table_all(table_name))
         menu.addAction(query_all_action)
         
         menu.addSeparator()
         
         # 查看表结构
-        desc_action = QAction("查看表结构", self)
+        desc_action = QAction(self.tr('context_view_structure'), self)
         desc_action.triggered.connect(lambda: self.describe_table(table_name))
         menu.addAction(desc_action)
         
         menu.addSeparator()
         
         # 导出数据
-        export_action = QAction("导出数据...", self)
+        export_action = QAction(self.tr('context_export_data'), self)
         export_action.triggered.connect(lambda: self.export_table_data(table_name))
         menu.addAction(export_action)
         
         menu.addSeparator()
         
         # 复制表名
-        copy_action = QAction("复制表名", self)
+        copy_action = QAction(self.tr('context_copy_name'), self)
         copy_action.triggered.connect(lambda: self.copy_table_name(table_name))
         menu.addAction(copy_action)
         
         # 生成 SQL
-        gen_select_action = QAction("生成 SELECT 语句", self)
+        gen_select_action = QAction(self.tr('context_generate_select'), self)
         gen_select_action.triggered.connect(lambda: self.generate_select_sql(table_name))
         menu.addAction(gen_select_action)
         
@@ -2808,12 +3434,12 @@ GROUP BY TABLE_SCHEMA;
             menu.addSeparator()
             
             # 清空表
-            truncate_action = QAction("清空表数据", self)
+            truncate_action = QAction(self.tr('context_truncate_table'), self)
             truncate_action.triggered.connect(lambda: self.truncate_table(table_name))
             menu.addAction(truncate_action)
             
             # 删除表
-            drop_action = QAction("删除表", self)
+            drop_action = QAction(self.tr('context_drop_table'), self)
             drop_action.triggered.connect(lambda: self.drop_table(table_name))
             menu.addAction(drop_action)
         
@@ -2822,13 +3448,121 @@ GROUP BY TABLE_SCHEMA;
     def refresh_database_objects(self, item, name):
         """刷新数据库对象列表"""
         if name not in self.active_connectors:
-            QMessageBox.warning(self, "警告", f"连接 '{name}' 未激活")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', name))
             return
-        
+
         # 重新加载数据库对象
         self.load_database_objects(item, name)
-        self.status_bar.showMessage(f"✓ 已刷新连接 '{name}' 的数据库对象")
-    
+        self.status_bar.showMessage(self.tr('msg_connection_refreshed', name))
+
+    def refresh_database_node(self, item, connection_name, db_name):
+        """刷新特定数据库节点下的对象（表、视图等）"""
+        try:
+            if connection_name not in self.active_connectors:
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', connection_name))
+                return
+
+            connector = self.active_connectors[connection_name]
+            connection = connector.get_connection()
+            cursor = connection.cursor()
+
+            # 获取数据库类型
+            db_type = "MySQL"
+            if hasattr(connector, 'get_database_type'):
+                db_type = connector.get_database_type()
+
+            # 清空现有的子节点（保留数据库节点本身）
+            was_expanded = item.isExpanded()
+            item.takeChildren()
+
+            # 获取表列表
+            tables = []
+            if db_type in ['MySQL', 'StarRocks']:
+                cursor.execute(f"SHOW TABLES FROM `{db_name}`")
+                tables = [row[0] for row in cursor.fetchall()]
+            elif db_type == 'SQLite':
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+                tables = [row[0] for row in cursor.fetchall()]
+            elif db_type == 'DuckDB':
+                cursor.execute("SHOW TABLES")
+                tables = [row[0] for row in cursor.fetchall()]
+
+            # 分类表和视图
+            table_items = []
+            view_items = []
+
+            for table_name in tables:
+                # 判断是表还是视图
+                is_view = False
+                try:
+                    if db_type == 'MySQL':
+                        cursor.execute(f"SHOW CREATE VIEW `{db_name}`.`{table_name}`")
+                        is_view = cursor.fetchone() is not None
+                    elif db_type == 'SQLite':
+                        cursor.execute(f"SELECT sql FROM sqlite_master WHERE type='view' AND name='{table_name}'")
+                        is_view = cursor.fetchone() is not None
+                    elif db_type == 'DuckDB':
+                        cursor.execute(f"SELECT * FROM information_schema.views WHERE table_name = '{table_name}'")
+                        is_view = cursor.fetchone() is not None
+                except:
+                    pass
+
+                if is_view:
+                    view_items.append(table_name)
+                else:
+                    table_items.append(table_name)
+
+            # 添加表节点
+            if table_items:
+                tables_node = QTreeWidgetItem(item)
+                tables_node.setText(0, self.tr('node_tables'))
+                tables_node.setData(0, Qt.UserRole, {'type': 'tables_container', 'database': db_name, 'connection': connection_name})
+                from PyQt5.QtGui import QIcon
+                tables_node.setIcon(0, QIcon.fromTheme('folder'))
+
+                for table_name in sorted(table_items):
+                    table_item = QTreeWidgetItem(tables_node)
+                    table_item.setText(0, table_name)
+                    table_item.setData(0, Qt.UserRole, {
+                        'type': 'table',
+                        'name': table_name,
+                        'database': db_name,
+                        'connection': connection_name
+                    })
+                    # 添加列占位符（展开时加载）
+                    placeholder = QTreeWidgetItem(table_item)
+                    placeholder.setText(0, "...")
+
+            # 添加视图节点
+            if view_items:
+                views_node = QTreeWidgetItem(item)
+                views_node.setText(0, self.tr('node_views'))
+                views_node.setData(0, Qt.UserRole, {'type': 'views_container', 'database': db_name, 'connection': connection_name})
+
+                for view_name in sorted(view_items):
+                    view_item = QTreeWidgetItem(views_node)
+                    view_item.setText(0, view_name)
+                    view_item.setData(0, Qt.UserRole, {
+                        'type': 'view',
+                        'name': view_name,
+                        'database': db_name,
+                        'connection': connection_name
+                    })
+                    # 添加列占位符
+                    placeholder = QTreeWidgetItem(view_item)
+                    placeholder.setText(0, "...")
+
+            cursor.close()
+            connection.close()
+
+            # 恢复展开状态
+            item.setExpanded(was_expanded)
+
+            self.status_bar.showMessage(self.tr('msg_database_refreshed', db_name))
+
+        except Exception as e:
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_refresh_failed', str(e)))
+
     def auto_refresh_after_ddl(self, connection_name):
         """DDL 操作后自动刷新表列表"""
         if connection_name not in self.active_connectors:
@@ -2842,7 +3576,7 @@ GROUP BY TABLE_SCHEMA;
             if child_data and child_data.get('name') == connection_name:
                 # 刷新该连接的数据库对象
                 self.load_database_objects(child, connection_name)
-                self.status_bar.showMessage(f"✓ 已自动刷新连接 '{connection_name}' 的表列表")
+                self.status_bar.showMessage(self.tr('msg_auto_refreshed_tables', connection_name))
                 break
     
     def disconnect_database(self, name):
@@ -2851,8 +3585,8 @@ GROUP BY TABLE_SCHEMA;
             return
         
         reply = QMessageBox.question(
-            self, "确认断开", 
-            f"确定要断开连接 '{name}' 吗？",
+            self, self.tr('dialog_confirm'),
+            self.tr('msg_confirm_disconnect', name),
             QMessageBox.Yes | QMessageBox.No
         )
         
@@ -2881,7 +3615,7 @@ GROUP BY TABLE_SCHEMA;
             if self.current_connector == connector:
                 self.current_connector = None
             
-            self.status_bar.showMessage(f"✓ 已断开连接 '{name}'")
+        self.status_bar.showMessage(self.tr('msg_disconnected', name))
     
     # ==================== 表操作方法 ====================
     
@@ -2908,7 +3642,7 @@ GROUP BY TABLE_SCHEMA;
     def describe_table(self, table_name):
         """查看表结构"""
         if not self.current_connector:
-            QMessageBox.warning(self, "警告", "请先连接数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
 
         # 根据数据库类型使用不同的查询
@@ -2933,7 +3667,7 @@ GROUP BY TABLE_SCHEMA;
         """导出表数据"""
         # 先查询数据
         if not self.current_connector or not self.current_connector.is_connected():
-            QMessageBox.warning(self, "警告", "请先连接数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
 
         try:
@@ -2947,7 +3681,7 @@ GROUP BY TABLE_SCHEMA;
             cursor.close()
             
             if not rows:
-                self.status_bar.showMessage("⚠ 表中没有数据")
+                self.status_bar.showMessage(self.tr('msg_table_no_data'))
                 return
             
             # 选择导出格式
@@ -2972,24 +3706,24 @@ GROUP BY TABLE_SCHEMA;
                     with open(file_path, 'w', encoding='utf-8') as f:
                         f.write(sql_content)
                 
-                self.status_bar.showMessage(f"✓ 数据已导出到: {file_path}")
+                self.status_bar.showMessage(self.tr('msg_data_exported_to', file_path))
         
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"导出失败: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_export_failed', str(e)))
     
     def copy_table_name(self, table_name):
         """复制表名到剪贴板"""
         from PyQt5.QtWidgets import QApplication
         clipboard = QApplication.clipboard()
         clipboard.setText(table_name)
-        self.status_bar.showMessage(f"✓ 已复制表名: {table_name}")
+        self.status_bar.showMessage(self.tr('msg_table_name_copied', table_name))
 
     def generate_select_sql(self, table_name):
         """生成 SELECT 语句"""
         escaped_table = self.escape_identifier(table_name)
         sql = f"SELECT * FROM {escaped_table} LIMIT 100;"
         self.sql_editor.setPlainText(sql)
-        self.status_bar.showMessage(f"✓ 已生成 SELECT 语句")
+        self.status_bar.showMessage(self.tr('msg_select_generated'))
 
     def truncate_table(self, table_name):
         """清空表数据"""
@@ -3045,7 +3779,7 @@ GROUP BY TABLE_SCHEMA;
             self.connections = self.config_manager.get_all_connections()
             self.refresh_connections()
         except Exception as e:
-            self.status_bar.showMessage(f"加载连接配置失败: {str(e)}")
+            self.status_bar.showMessage(self.tr('msg_load_connections_failed', str(e)))
     
     # ==================== AI 功能 ====================
     
@@ -3085,7 +3819,7 @@ GROUP BY TABLE_SCHEMA;
             <li>Ctrl+Q - 退出</li>
         </ul>
         """
-        QMessageBox.about(self, "关于 DataMaster", about_text)
+        QMessageBox.about(self, self.tr('about_title'), about_text)
     
     def open_ai_config(self):
         """打开 AI 配置对话框"""
@@ -3094,20 +3828,18 @@ GROUP BY TABLE_SCHEMA;
             # 重新初始化 AI 生成器
             self.init_ai_generator()
             if self.ai_generator:
-                self.status_bar.showMessage("✓ AI 配置已保存")
+                self.status_bar.showMessage(self.tr('msg_ai_config_saved'))
     
     def open_cross_db_transfer(self):
         """打开跨库传输对话框"""
         if len(self.connections) < 2:
-            QMessageBox.warning(self, "警告", "至少需要配置 2 个数据库连接才能使用跨库传输功能")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_need_two_connections_cross_db'))
             return
         
         if len(self.active_connectors) < 2:
             QMessageBox.information(
-                self, "提示", 
-                "跨库传输需要同时连接至少 2 个数据库。\n\n"
-                "请先连接源数据库和目标数据库，然后再使用此功能。\n\n"
-                "提示：双击左侧的连接名称即可连接数据库，可以同时连接多个数据库。"
+                self, self.tr('dialog_info'),
+                self.tr('msg_cross_db_need_two_active')
             )
             return
         
@@ -3118,13 +3850,13 @@ GROUP BY TABLE_SCHEMA;
         """使用 AI 生成 SQL"""
         prompt = self.ai_input.toPlainText().strip()
         if not prompt:
-            QMessageBox.warning(self, "警告", "请输入查询描述")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_enter_query_description'))
             return
         
         if not self.ai_generator:
             reply = QMessageBox.question(
-                self, "AI 未配置", 
-                "AI 功能尚未配置，是否现在配置？",
+                self, self.tr('dialog_ai_not_configured_title'),
+                self.tr('msg_ai_not_configured_prompt'),
                 QMessageBox.Yes | QMessageBox.No
             )
             if reply == QMessageBox.Yes:
@@ -3132,7 +3864,7 @@ GROUP BY TABLE_SCHEMA;
             return
         
         if not self.current_connector or not self.current_connector.is_connected():
-            QMessageBox.warning(self, "警告", "请先连接到数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
         
         try:
@@ -3147,7 +3879,7 @@ GROUP BY TABLE_SCHEMA;
             if hasattr(self.current_connector, 'get_database_type'):
                 db_type = self.current_connector.get_database_type()
             
-            self.status_bar.showMessage("正在生成 SQL...")
+            self.status_bar.showMessage(self.tr('msg_generating_sql'))
             self.ai_generate_btn.setEnabled(False)
             
             # 生成 SQL
@@ -3166,17 +3898,17 @@ GROUP BY TABLE_SCHEMA;
                     new_tab = self.new_query_tab()
                     new_tab.set_sql_text(result)
                 
-                self.status_bar.showMessage("✨ SQL 生成成功")
+                self.status_bar.showMessage(self.tr('msg_sql_generated_success'))
                 self.ai_input.clear()
             else:
                 self.add_to_ai_history(f"❌ 错误: {result}", "error")
-                QMessageBox.critical(self, "错误", result)
-                self.status_bar.showMessage("生成 SQL 失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), result)
+                self.status_bar.showMessage(self.tr('msg_generate_sql_failed_short'))
         
         except Exception as e:
             self.add_to_ai_history(f"❌ 错误: {str(e)}", "error")
-            QMessageBox.critical(self, "错误", f"生成 SQL 失败: {str(e)}")
-            self.status_bar.showMessage("生成 SQL 失败")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_generate_sql_failed', str(e)))
+            self.status_bar.showMessage(self.tr('msg_generate_sql_failed_short'))
         finally:
             self.ai_generate_btn.setEnabled(True)
     
@@ -3189,9 +3921,9 @@ GROUP BY TABLE_SCHEMA;
         if msg_type == "user":
             color = "#1f2937"
         elif msg_type == "assistant":
-            color = "#7c3aed"
+            color = "#4b5563"
         else:  # error
-            color = "#dc2626"
+            color = "#991b1b"
         
         html = f'<p style="color: {color}; margin: 5px 0;"><small style="color: #9ca3af;">[{timestamp}]</small> {message}</p>'
         self.ai_history.append(html)
@@ -3207,7 +3939,7 @@ GROUP BY TABLE_SCHEMA;
     def load_file_to_duckdb(self):
         """加载文件到数据库 - 使用文件导入对话框"""
         if not self.current_connector or not self.current_connector.is_connected():
-            QMessageBox.warning(self, "警告", "请先连接数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
         
         # 使用文件导入对话框（支持 CSV、JSON、Excel）
@@ -3229,7 +3961,7 @@ GROUP BY TABLE_SCHEMA;
                     if child_data and child_data.get('name') == current_conn_name:
                         # 找到对应的连接节点，刷新它
                         self.load_database_objects(child, current_conn_name)
-                        self.status_bar.showMessage(f"✓ 文件导入成功，已刷新表列表")
+                        self.status_bar.showMessage(self.tr('msg_file_import_success_refreshed'))
                         break
     
     def copy_to_clipboard(self, text: str):
@@ -3237,7 +3969,7 @@ GROUP BY TABLE_SCHEMA;
         from PyQt5.QtWidgets import QApplication
         clipboard = QApplication.clipboard()
         clipboard.setText(text)
-        self.status_bar.showMessage("✓ 已复制到剪贴板")
+        self.status_bar.showMessage(self.tr('msg_copied_to_clipboard'))
     
     def get_schema_info(self) -> dict:
         """获取数据库架构信息"""
@@ -3284,8 +4016,15 @@ GROUP BY TABLE_SCHEMA;
             sql_text = self.sql_editor.toPlainText().strip()
         
         if not sql_text:
-            QMessageBox.warning(self, "警告", "请输入或选中 SQL 查询")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_sql_selected'))
             return
+
+        current_query_tab = self.get_current_query_tab()
+        if current_query_tab:
+            if not self.activate_query_tab_connection(current_query_tab, show_message=True):
+                return
+            if not self._apply_selected_database_for_query_tab(current_query_tab, show_message=True):
+                return
 
         # 检查是否是跨库查询
         cross_db_executor = CrossDBSQLExecutor(self.active_connectors, self.current_connector)
@@ -3295,15 +4034,22 @@ GROUP BY TABLE_SCHEMA;
             # 显示跨库查询信息
             info = cross_db_executor.get_cross_db_info(sql_text)
             self.status_bar.showMessage(info.replace('\n', ' | '))
-            
-            # 执行跨库查询
+
+            # 设置查询标签页状态：正在执行
+            current_query_tab = self.get_current_query_tab()
+            if current_query_tab:
+                current_query_tab.execute_btn.setEnabled(False)
+
             self.progress_bar.setVisible(True)
-            
+
             start_time = time.time()
-            success, result, error = cross_db_executor.execute_cross_db_query(sql_text)
-            execution_time_ms = int((time.time() - start_time) * 1000)
-            
-            self.progress_bar.setVisible(False)
+            try:
+                success, result, error = cross_db_executor.execute_cross_db_query(sql_text)
+                execution_time_ms = int((time.time() - start_time) * 1000)
+            finally:
+                self.progress_bar.setVisible(False)
+                if current_query_tab:
+                    current_query_tab.execute_btn.setEnabled(True)
             
             # 记录查询日志
             connection_name = "跨库查询"
@@ -3315,7 +4061,7 @@ GROUP BY TABLE_SCHEMA;
                     columns, rows = result
                     row_count = len(rows)
                     self.display_cross_db_result(sql_text, columns, rows)
-                    self.status_bar.showMessage(f"✓ 跨库查询成功，返回 {row_count} 行")
+                    self.status_bar.showMessage(self.tr('msg_cross_db_query_success', row_count))
                     
                     # 记录成功日志
                     self.config_manager.add_query_history(
@@ -3325,7 +4071,7 @@ GROUP BY TABLE_SCHEMA;
                     # INSERT 等操作结果
                     row_count = result if isinstance(result, int) else 0
                     # 成功信息已在状态栏显示，不需要弹框
-                    self.status_bar.showMessage(f"✓ 跨库操作成功: {error}")
+                    self.status_bar.showMessage(self.tr('msg_cross_db_op_success', error))
                     
                     # 记录成功日志
                     self.config_manager.add_query_history(
@@ -3346,7 +4092,7 @@ GROUP BY TABLE_SCHEMA;
                             self.auto_refresh_after_ddl(conn_name)
             else:
                 # 不使用弹窗，改为在结果区域显示错误
-                self.status_bar.showMessage(f"✗ 跨库查询失败")
+                self.status_bar.showMessage(self.tr('msg_cross_db_query_failed'))
                 
                 # 在结果区域显示错误信息
                 self.result_tabs.clear()
@@ -3393,7 +4139,7 @@ GROUP BY TABLE_SCHEMA;
                 error_text.setFont(font)
                 error_layout.addWidget(error_text)
                 
-                self.result_tabs.addTab(error_tab, "❌ 错误")
+                self.result_tabs.addTab(error_tab, self.tr('error_tab'))
                 
                 # 记录失败日志
                 self.config_manager.add_query_history(
@@ -3404,25 +4150,33 @@ GROUP BY TABLE_SCHEMA;
         
         # 普通查询（非跨库）
         if not self.current_connector or not self.current_connector.is_connected():
-            QMessageBox.warning(self, "警告", "请先连接数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
 
         # 解析多条 SQL（按分号分隔）
         sql_list = self.parse_sql_statements(sql_text)
 
         if not sql_list:
-            QMessageBox.warning(self, "警告", "没有有效的 SQL 查询")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_valid_sql'))
             return
 
         # 开始执行
         self.progress_bar.setVisible(True)
-        self.status_bar.showMessage(f"正在执行 {len(sql_list)} 条查询...")
+        self.status_bar.showMessage(self.tr('msg_executing_n_queries', len(sql_list)))
+
+        # 获取当前查询标签页（在创建 worker 前）
+        current_query_tab = self.get_current_query_tab()
 
         # 创建工作线程
-        self.worker = QueryWorker(self.current_connector, sql_list)
+        self.worker = QueryWorker(self.current_connector, sql_list, tr=self.tr)
         self.worker.progress.connect(self.status_bar.showMessage)
         self.worker.result_ready.connect(self.on_query_result)
         self.worker.finished.connect(self.on_query_finished)
+
+        # 设置查询标签页的 worker
+        if current_query_tab:
+            current_query_tab.set_worker(self.worker)
+
         self.worker.start()
 
     def parse_sql_statements(self, sql_text):
@@ -3497,8 +4251,8 @@ GROUP BY TABLE_SCHEMA;
         self.result_tabs.clear()
         
         # 添加结果标签页
-        tab = ResultTab(sql, columns, rows, "跨库查询")
-        self.result_tabs.addTab(tab, "🔄 跨库查询结果")
+        tab = ResultTab(sql, columns, rows, "跨库查询", main_window=self)
+        self.result_tabs.addTab(tab, self.tr('cross_db_result'))
         
         self.export_all_action.setEnabled(True)
     
@@ -3515,22 +4269,22 @@ GROUP BY TABLE_SCHEMA;
 
         if error:
             # 不使用弹窗，改为在状态栏和结果区域显示错误
-            self.status_bar.showMessage(f"✗ 查询失败")
-            
+            self.status_bar.showMessage(self.tr('msg_query_failed'))
+
             # 在结果区域显示错误信息
             self.result_tabs.clear()
             error_tab = QWidget()
             error_layout = QVBoxLayout(error_tab)
-            
+
             # 标题和复制按钮
             header_layout = QHBoxLayout()
-            error_label = QLabel("❌ SQL 执行失败")
+            error_label = QLabel(self.tr('sql_execution_failed'))
             error_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #d32f2f; padding: 10px;")
             header_layout.addWidget(error_label)
             header_layout.addStretch()
-            
+
             # 复制按钮
-            copy_btn = QPushButton("📋 复制错误信息")
+            copy_btn = QPushButton("📋 " + self.tr('copy_error'))
             copy_btn.setStyleSheet("""
                 QPushButton {
                     background-color: #f44336;
@@ -3546,9 +4300,9 @@ GROUP BY TABLE_SCHEMA;
             """)
             copy_btn.clicked.connect(lambda: self.copy_to_clipboard(error))
             header_layout.addWidget(copy_btn)
-            
+
             error_layout.addLayout(header_layout)
-            
+
             # 使用 QTextEdit 显示错误，支持语法高亮
             error_text = QTextEdit()
             error_text.setPlainText(error)
@@ -3562,13 +4316,14 @@ GROUP BY TABLE_SCHEMA;
             font = QFont("Consolas", 11)
             error_text.setFont(font)
             error_layout.addWidget(error_text)
-            
-            self.result_tabs.addTab(error_tab, "❌ 错误")
-            
+
+            self.result_tabs.addTab(error_tab, self.tr('error_tab'))
+
             # 记录失败日志
             self.config_manager.add_query_history(
                 connection_name, combined_sql, total_time_ms, 0, 'error', error
             )
+            # 错误后也要重置按钮状态
             return
 
         # 清空之前的标签页
@@ -3586,8 +4341,8 @@ GROUP BY TABLE_SCHEMA;
         # 添加结果标签页并记录每个查询的日志
         total_rows = 0
         for idx, (columns, rows, table_name, sql, exec_time_ms, row_count) in enumerate(results):
-            tab = ResultTab(sql, columns, rows, table_name)
-            tab_name = f"查询 {idx + 1} ({table_name})"
+            tab = ResultTab(sql, columns, rows, table_name, main_window=self)
+            tab_name = self.tr('query_result', idx + 1, table_name)
             self.result_tabs.addTab(tab, tab_name)
             total_rows += row_count
             
@@ -3600,7 +4355,7 @@ GROUP BY TABLE_SCHEMA;
         if len(results) > 0:
             self.export_all_action.setEnabled(True)
         
-        self.status_bar.showMessage(f"✓ 查询完成，共 {len(results)} 个结果集，{total_rows} 行，耗时 {total_time_ms}ms")
+        self.status_bar.showMessage(self.tr('msg_query_complete', len(results), total_rows, total_time_ms))
         
         # 如果执行了 DDL 操作，自动刷新当前连接的表列表
         if has_ddl and connection_name != "未知":
@@ -3609,6 +4364,20 @@ GROUP BY TABLE_SCHEMA;
     def on_query_finished(self):
         """查询完成"""
         self.progress_bar.setVisible(False)
+
+        # 清除当前查询标签页的 worker
+        current_query_tab = self.get_current_query_tab()
+        if current_query_tab:
+            current_query_tab.set_worker(None)
+
+    def get_current_query_tab(self):
+        """获取当前激活的查询标签页"""
+        if hasattr(self, 'query_tabs') and self.query_tabs.count() > 0:
+            current_widget = self.query_tabs.currentWidget()
+            # 检查是否是 QueryTab 类型
+            if current_widget and hasattr(current_widget, 'set_worker'):
+                return current_widget
+        return None
 
     def close_tab(self, index):
         """关闭标签页"""
@@ -3624,7 +4393,7 @@ GROUP BY TABLE_SCHEMA;
         sql_content = self.sql_editor.toPlainText().strip()
         
         if not sql_content:
-            QMessageBox.warning(self, "警告", "SQL 编辑器内容为空，无法保存任务")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_sql_editor_empty_cannot_save_task'))
             return
         
         # 获取当前连接名称
@@ -3648,19 +4417,19 @@ GROUP BY TABLE_SCHEMA;
             )
             
             if success:
-                self.status_bar.showMessage(f"✓ SQL 任务已保存: {task_data['task_name']}")
-                self.status_bar.showMessage(f"✓ 任务 '{task_data['task_name']}' 已保存")
+                self.load_tasks()
+                self.status_bar.showMessage(self.tr('msg_sql_task_saved', task_data['task_name']))
             else:
-                QMessageBox.critical(self, "错误", "保存 SQL 任务失败")
+                QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_save_sql_task_failed'))
     
     def load_sql_task(self, task_name: str):
         """加载 SQL 任务到编辑器"""
         task = self.config_manager.get_sql_task(task_name)
         if task:
             self.sql_editor.setPlainText(task['sql_content'])
-            self.status_bar.showMessage(f"✓ 已加载任务: {task_name}")
+            self.status_bar.showMessage(self.tr('msg_task_loaded', task_name))
         else:
-            QMessageBox.warning(self, "警告", f"未找到任务: {task_name}")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_task_not_found', task_name))
     
     # ==================== 常用片段管理 ====================
     
@@ -3669,7 +4438,7 @@ GROUP BY TABLE_SCHEMA;
         snippet_content = self.snippet_combo.currentData()
         
         if not snippet_content:
-            self.status_bar.showMessage("⚠ 请先选择一个常用片段")
+            self.status_bar.showMessage(self.tr('msg_select_snippet_first'))
             return
         
         # 获取当前光标位置
@@ -3681,19 +4450,19 @@ GROUP BY TABLE_SCHEMA;
         # 重置下拉框选择
         self.snippet_combo.setCurrentIndex(0)
         
-        self.status_bar.showMessage("✓ 已插入片段")
+        self.status_bar.showMessage(self.tr('msg_snippet_inserted'))
     
     def open_file_import(self):
         """打开文件导入对话框"""
         if not self.current_connector or not self.current_connector.is_connected():
-            QMessageBox.warning(self, "警告", "请先连接数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
         
         dialog = FileImportDialog(self, self.current_connector)
         if dialog.exec_() == QDialog.Accepted:
             # 刷新数据库对象树
             self.refresh_database_objects()
-            self.status_bar.showMessage("✓ 文件导入完成")
+            self.status_bar.showMessage(self.tr('msg_file_import_done'))
     
     def manage_snippets(self):
         """管理常用片段"""
@@ -3701,8 +4470,37 @@ GROUP BY TABLE_SCHEMA;
         if dialog.exec_() == QDialog.Accepted:
             # 重新加载片段列表
             self.load_snippets()
-            self.status_bar.showMessage("✓ 片段列表已更新")
-    
+            self.status_bar.showMessage(self.tr('msg_snippet_list_updated'))
+
+    def manage_sql_tasks(self):
+        """管理 SQL 任务"""
+        dialog = ManageTasksDialog(self, self.config_manager)
+        if dialog.exec_() == QDialog.Accepted:
+            # 检查是否有任务要加载
+            if hasattr(dialog, 'task_to_load') and dialog.task_to_load:
+                self.load_task_to_editor(dialog.task_to_load)
+            else:
+                # 只是删除或查看，重新加载任务列表
+                self.load_tasks()
+
+    def load_task_to_editor(self, task_data):
+        """加载任务到编辑器"""
+        current_tab = self.get_current_query_tab()
+        if current_tab and hasattr(current_tab, 'sql_editor'):
+            current_tab.set_sql_text(task_data.get('sql_content', ''))
+            self.status_bar.showMessage(self.tr('msg_task_loaded', task_data.get('task_name', '')))
+
+    def load_tasks(self):
+        """加载任务列表到所有查询标签页"""
+        tasks = self.config_manager.get_all_sql_tasks()
+
+        for i in range(self.query_tabs.count()):
+            tab = self.query_tabs.widget(i)
+            if hasattr(tab, 'load_tasks'):
+                tab.load_tasks(tasks)
+
+        self.status_bar.showMessage(self.tr('msg_task_list_updated'))
+
     def show_find_replace(self):
         """显示查找替换对话框"""
         current_tab = self.get_current_query_tab()
@@ -3718,9 +4516,10 @@ GROUP BY TABLE_SCHEMA;
     def new_query_tab(self):
         """新建查询标签页"""
         tab_count = self.query_tabs.count()
-        tab_name = f"查询 {tab_count + 1}"
+        tab_name = self.tr('query_tab_title', tab_count + 1)
         
         query_tab = QueryTab(tab_name, self)
+        query_tab.title_index = tab_count + 1
         query_tab.execute_requested.connect(self.execute_query_from_tab)
         query_tab.set_result_tabs(self.result_tabs)
         
@@ -3730,8 +4529,12 @@ GROUP BY TABLE_SCHEMA;
         
         # 更新连接状态
         if self.current_connector and self.current_connector.is_connected():
-            conn_name = getattr(self.current_connector, 'connection_name', '未知')
-            query_tab.update_connection_status(f"✓ 已连接: {conn_name}")
+            conn_name = self._get_active_connection_name(self.current_connector)
+            query_tab.connection_name = conn_name
+            if conn_name:
+                query_tab.update_connection_status(self._build_connection_status_text(conn_name))
+            else:
+                query_tab.update_connection_status("✓ 已连接")
         
         index = self.query_tabs.addTab(query_tab, tab_name)
         self.query_tabs.setCurrentIndex(index)
@@ -3744,7 +4547,7 @@ GROUP BY TABLE_SCHEMA;
     def close_query_tab(self, index):
         """关闭查询标签页"""
         if self.query_tabs.count() <= 1:
-            QMessageBox.warning(self, "警告", "至少需要保留一个查询窗口")
+            QMessageBox.warning(self, self.tr('dialog_warning'), "至少需要保留一个查询窗口")
             return
         
         self.query_tabs.removeTab(index)
@@ -3760,6 +4563,222 @@ GROUP BY TABLE_SCHEMA;
         if isinstance(current_widget, QueryTab):
             return current_widget
         return None
+
+    def on_query_tab_changed(self, index: int):
+        widget = self.query_tabs.widget(index) if hasattr(self, 'query_tabs') else None
+        if isinstance(widget, QueryTab):
+            self.sql_editor = widget.sql_editor
+            self.activate_query_tab_connection(widget, show_message=False)
+
+    def activate_query_tab_connection(self, query_tab: QueryTab, show_message: bool = True) -> bool:
+        if not query_tab:
+            return False
+
+        conn_name = getattr(query_tab, 'connection_name', None)
+        if conn_name:
+            if conn_name not in self.active_connectors:
+                if show_message:
+                    QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', conn_name))
+                query_tab.update_connection_status(self.tr('status_not_connected'))
+                return False
+
+            self.current_connector = self.active_connectors[conn_name]
+            ok = self.ensure_connection_alive(conn_name, show_message=show_message)
+            if ok:
+                query_tab.update_connection_status(self._build_connection_status_text(conn_name))
+            return ok
+
+        if self.current_connector:
+            current_name = self._get_active_connection_name(self.current_connector)
+            if current_name:
+                query_tab.connection_name = current_name
+                ok = self.ensure_connection_alive(current_name, show_message=show_message)
+                if ok:
+                    query_tab.update_connection_status(self._build_connection_status_text(current_name))
+                return ok
+
+        if show_message:
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
+        query_tab.update_connection_status(self.tr('status_not_connected'))
+        return False
+
+    def ensure_connection_alive(self, connection_name: str, show_message: bool = True) -> bool:
+        if connection_name not in self.active_connectors:
+            return False
+
+        connector = self.active_connectors[connection_name]
+
+        try:
+            if hasattr(connector, 'is_connected') and connector.is_connected():
+                conn = connector.get_connection() if hasattr(connector, 'get_connection') else None
+                if conn and hasattr(conn, 'ping'):
+                    try:
+                        conn.ping(reconnect=True)
+                        return True
+                    except Exception:
+                        pass
+                else:
+                    return True
+        except Exception:
+            pass
+
+        try:
+            success, message = connector.connect()
+        except Exception as e:
+            success, message = False, str(e)
+
+        if success:
+            if show_message:
+                self.status_bar.showMessage(self.tr('msg_reconnected', connection_name))
+            self._sync_connection_status_ui(connection_name)
+            return True
+
+        self._mark_connection_inactive(connection_name)
+        if show_message:
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_lost_reconnect_failed', message))
+        return False
+
+    def _mark_connection_inactive(self, connection_name: str):
+        connector = self.active_connectors.get(connection_name)
+        if connector:
+            try:
+                connector.disconnect()
+            except Exception:
+                pass
+            del self.active_connectors[connection_name]
+
+        root = self.conn_tree.invisibleRootItem() if hasattr(self, 'conn_tree') else None
+        if root:
+            for i in range(root.childCount()):
+                child = root.child(i)
+                child_data = child.data(0, Qt.UserRole)
+                if child_data and child_data.get('name') == connection_name:
+                    child.setText(0, name)
+                    child.takeChildren()
+                    placeholder = QTreeWidgetItem(child)
+                    placeholder.setText(0, self.tr('loading'))
+                    placeholder.setData(0, Qt.UserRole, {'type': 'placeholder'})
+                    break
+
+        if self.current_connector == connector:
+            self.current_connector = None
+
+        if hasattr(self, 'connection_status') and self.connection_status:
+            self.connection_status.setText(self.tr('status_not_connected'))
+            self.connection_status.setStyleSheet(
+                "QLabel { background-color: #fff3cd; color: #856404; padding: 5px; border-radius: 3px; }"
+            )
+
+    def _get_active_connection_name(self, connector) -> str:
+        for name, active in self.active_connectors.items():
+            if active == connector:
+                return name
+        return ""
+
+    def _build_connection_status_text(self, connection_name: str) -> str:
+        config = self.connections.get(connection_name, {})
+        db_type = config.get('db_type', '')
+
+        if db_type in ['MySQL', 'StarRocks']:
+            db_name = config.get('database', '')
+            host = config.get('host', '')
+            port = config.get('port', '')
+            if db_name:
+                return f"✓ 已连接: {db_name} @ {host}:{port}"
+            return f"✓ 已连接: {host}:{port}"
+
+        database = config.get('database', '')
+        if db_type and database:
+            return f"✓ 已连接: {db_type} - {Path(database).name}"
+        if db_type:
+            return f"✓ 已连接: {db_type}"
+        return "✓ 已连接"
+
+    def _sync_connection_status_ui(self, connection_name: str):
+        if hasattr(self, 'connection_status') and self.connection_status:
+            self.connection_status.setText(self._build_connection_status_text(connection_name))
+            self.connection_status.setStyleSheet(
+                "QLabel { background-color: #d4edda; color: #155724; padding: 5px; border-radius: 3px; font-weight: bold; }"
+            )
+
+        current_query_tab = self.get_current_query_tab()
+        if current_query_tab and getattr(current_query_tab, 'connection_name', None) == connection_name:
+            current_query_tab.update_connection_status(self._build_connection_status_text(connection_name))
+
+    def _get_selected_database_context(self):
+        if not hasattr(self, 'conn_tree') or not self.conn_tree:
+            return None, None
+
+        item = self.conn_tree.currentItem()
+        if not item:
+            return None, None
+
+        data = item.data(0, Qt.UserRole)
+        if not data or not isinstance(data, dict):
+            return None, None
+
+        item_type = data.get('type')
+        if item_type == 'database':
+            return data.get('connection'), data.get('name')
+        if item_type in ['table', 'view']:
+            return data.get('connection'), data.get('database')
+        return None, None
+
+    def _apply_selected_database_for_query_tab(self, query_tab: QueryTab, show_message: bool = True) -> bool:
+        if not query_tab:
+            return True
+
+        connection_name = getattr(query_tab, 'connection_name', None) or self._get_active_connection_name(self.current_connector)
+        if not connection_name:
+            return True
+
+        selected_conn, selected_db = self._get_selected_database_context()
+        db_name = None
+        if selected_conn == connection_name and selected_db:
+            db_name = selected_db
+        if not db_name:
+            db_name = self.last_selected_database_by_connection.get(connection_name)
+
+        if not db_name:
+            return True
+
+        if connection_name not in self.active_connectors:
+            if show_message:
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_connection_not_active', connection_name))
+            return False
+
+        connector = self.active_connectors[connection_name]
+        db_type = connector.get_database_type() if hasattr(connector, 'get_database_type') else "MySQL"
+        if db_type not in ['MySQL', 'StarRocks']:
+            return True
+
+        ok = self.ensure_connection_alive(connection_name, show_message=show_message)
+        if not ok:
+            return False
+
+        connection = connector.get_connection()
+        if not connection:
+            if show_message:
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_get_connection_handle_failed', connection_name))
+            return False
+
+        try:
+            if hasattr(connection, 'select_db'):
+                connection.select_db(db_name)
+            else:
+                cursor = connection.cursor()
+                cursor.execute(f"USE {self.escape_identifier(db_name)}")
+                cursor.close()
+        except Exception as e:
+            if show_message:
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_switch_database_failed', db_name, str(e)))
+            return False
+
+        if hasattr(connector, 'config') and isinstance(connector.config, dict):
+            connector.config['database'] = db_name
+        setattr(connector, '_database', db_name)
+        self.last_selected_database_by_connection[connection_name] = db_name
+        return True
     
     def show_query_tab_context_menu(self, pos):
         """显示查询标签页右键菜单"""
@@ -3771,21 +4790,21 @@ GROUP BY TABLE_SCHEMA;
         
         menu = QMenu(self)
         
-        rename_action = QAction("重命名", self)
+        rename_action = QAction(self.tr('tab_rename'), self)
         rename_action.triggered.connect(lambda: self.rename_query_tab(index))
         menu.addAction(rename_action)
         
         menu.addSeparator()
         
-        close_action = QAction("关闭", self)
+        close_action = QAction(self.tr('tab_close'), self)
         close_action.triggered.connect(lambda: self.close_query_tab(index))
         menu.addAction(close_action)
         
-        close_others_action = QAction("关闭其他", self)
+        close_others_action = QAction(self.tr('tab_close_others'), self)
         close_others_action.triggered.connect(lambda: self.close_other_query_tabs(index))
         menu.addAction(close_others_action)
         
-        close_all_action = QAction("关闭所有", self)
+        close_all_action = QAction(self.tr('tab_close_all'), self)
         close_all_action.triggered.connect(self.close_all_query_tabs)
         menu.addAction(close_all_action)
         
@@ -3795,12 +4814,15 @@ GROUP BY TABLE_SCHEMA;
         """重命名查询标签页"""
         old_name = self.query_tabs.tabText(index)
         new_name, ok = QInputDialog.getText(
-            self, "重命名查询窗口", "输入新名称:", 
+            self, self.tr('tab_rename_title'), self.tr('tab_rename_prompt'), 
             QLineEdit.Normal, old_name
         )
         
         if ok and new_name:
             self.query_tabs.setTabText(index, new_name)
+            widget = self.query_tabs.widget(index)
+            if isinstance(widget, QueryTab):
+                widget.auto_title = False
     
     def close_other_query_tabs(self, keep_index):
         """关闭其他查询标签页"""
@@ -3815,7 +4837,7 @@ GROUP BY TABLE_SCHEMA;
     def close_all_query_tabs(self):
         """关闭所有查询标签页"""
         reply = QMessageBox.question(
-            self, "确认", "确定要关闭所有查询窗口吗？",
+            self, self.tr('dialog_confirm'), "确定要关闭所有查询窗口吗？",
             QMessageBox.Yes | QMessageBox.No
         )
         
@@ -3851,13 +4873,13 @@ GROUP BY TABLE_SCHEMA;
         cursor.insertText(snippet_content)
         
         query_tab.snippet_combo.setCurrentIndex(0)
-        self.status_bar.showMessage("✓ 已插入片段")
+        self.status_bar.showMessage(self.tr('msg_snippet_inserted'))
     
     def save_sql_task_from_tab(self, query_tab):
         """从标签页保存 SQL 任务"""
         sql_text = query_tab.get_sql_text().strip()
         if not sql_text:
-            QMessageBox.warning(self, "警告", "SQL 内容为空")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_sql_content_empty'))
             return
         
         # 使用现有的保存任务对话框
@@ -3877,17 +4899,17 @@ GROUP BY TABLE_SCHEMA;
             )
             
             if success:
-                # 状态栏消息已经显示
-                self.status_bar.showMessage(f"✓ 已保存任务: {task_data['task_name']}")
+                self.load_tasks()
+                self.status_bar.showMessage(self.tr('msg_sql_task_saved', task_data['task_name']))
             else:
-                QMessageBox.warning(self, "失败", "保存 SQL 任务失败")
+                QMessageBox.warning(self, self.tr('dialog_error'), self.tr('msg_save_sql_task_failed'))
     
     # ==================== 批量导出 ====================
 
     def export_all_results(self):
         """导出所有结果集"""
         if self.result_tabs.count() == 0:
-            QMessageBox.warning(self, "警告", "没有可导出的结果")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_exportable_results'))
             return
 
         # 选择输出目录
@@ -3927,11 +4949,10 @@ GROUP BY TABLE_SCHEMA;
 
                     export_count += 1
 
-            self.status_bar.showMessage(f"✓ 导出完成: {export_count} 个结果集到 {dir_path}")
-            self.status_bar.showMessage(f"已导出 {export_count} 个结果集")
+            self.status_bar.showMessage(self.tr('msg_export_all_done', export_count, dir_path))
 
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"导出失败: {str(e)}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('msg_export_failed', str(e)))
 
     # ==================== 键盘快捷键 ====================
 
@@ -3955,328 +4976,291 @@ def main():
     app = QApplication(sys.argv)
     app.setStyle('Fusion')
     
-    # 应用自定义现代化浅色主题
+    # 应用 SQLiteStudio 风格主题
     app.setStyleSheet("""
-        /* 全局样式 */
+        /* ========== 全局样式 ========== */
         QWidget {
             background-color: #ffffff;
-            color: #2c3e50;
+            color: #333333;
             font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
-            font-size: 13px;
+            font-size: 12px;
         }
-        
-        /* 主窗口 */
+
+        /* ========== 主窗口 ========== */
         QMainWindow {
-            background-color: #f5f6fa;
+            background-color: #f0f0f0;
         }
-        
-        /* 菜单栏 */
+
+        /* ========== 菜单栏 ========== */
         QMenuBar {
-            background-color: #ffffff;
-            color: #2c3e50;
-            border-bottom: 1px solid #e1e4e8;
-            padding: 4px;
+            background-color: #f0f0f0;
+            color: #333333;
+            border-bottom: 1px solid #c0c0c0;
+            padding: 2px;
         }
         QMenuBar::item {
             background-color: transparent;
-            padding: 6px 12px;
-            border-radius: 4px;
+            padding: 4px 8px;
         }
         QMenuBar::item:selected {
-            background-color: #f0f0f0;
-        }
-        QMenuBar::item:pressed {
             background-color: #e0e0e0;
         }
-        
-        /* 菜单 */
+        QMenuBar::item:pressed {
+            background-color: #d0d0d0;
+        }
+
+        /* ========== 菜单 ========== */
         QMenu {
             background-color: #ffffff;
-            color: #2c3e50;
-            border: 1px solid #e1e4e8;
-            border-radius: 6px;
-            padding: 4px;
+            color: #333333;
+            border: 1px solid #c0c0c0;
+            padding: 2px;
         }
         QMenu::item {
-            padding: 8px 24px;
-            border-radius: 4px;
+            padding: 4px 20px;
         }
         QMenu::item:selected {
-            background-color: #0078d4;
-            color: white;
+            background-color: #c0c0c0;
+            color: #333333;
         }
-        
-        /* 工具栏 */
+
+        /* ========== 工具栏 ========== */
         QToolBar {
-            background-color: #ffffff;
-            border: none;
-            spacing: 4px;
-            padding: 4px;
+            background-color: #e8e8e8;
+            border: 1px solid #c0c0c0;
+            spacing: 2px;
+            padding: 2px;
         }
         QToolButton {
-            background-color: transparent;
-            color: #2c3e50;
-            border: none;
-            border-radius: 4px;
-            padding: 8px 12px;
+            background-color: #e0e0e0;
+            color: #333333;
+            border: 1px solid #c0c0c0;
+            border-radius: 2px;
+            padding: 4px 8px;
+            margin: 1px;
         }
         QToolButton:hover {
-            background-color: #f0f0f0;
+            background-color: #d0d0d0;
+            border-color: #a0a0a0;
         }
         QToolButton:pressed {
-            background-color: #0078d4;
-            color: white;
+            background-color: #c0c0c0;
         }
-        
-        /* 按钮 */
+
+        /* ========== 按钮 ========== */
         QPushButton {
-            background-color: #e8e8e8;
-            color: #2c3e50;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            padding: 8px 16px;
+            background-color: #d8d8d8;
+            color: #333333;
+            border: 1px solid #a0a0a0;
+            border-radius: 3px;
+            padding: 4px 12px;
             font-weight: normal;
         }
         QPushButton:hover {
-            background-color: #d8d8d8;
-            border-color: #b0b0b0;
+            background-color: #c8c8c8;
+            border-color: #808080;
         }
         QPushButton:pressed {
-            background-color: #c8c8c8;
+            background-color: #b8b8b8;
         }
         QPushButton:disabled {
-            background-color: #f0f0f0;
+            background-color: #e8e8e8;
             color: #999999;
+            border-color: #d0d0d0;
         }
-        
-        /* 输入框 */
+
+        /* ========== 输入框 ========== */
         QLineEdit, QTextEdit, QPlainTextEdit {
             background-color: #ffffff;
-            color: #2c3e50;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            padding: 6px 8px;
-            selection-background-color: #0078d4;
-            selection-color: white;
+            color: #333333;
+            border: 1px solid #a0a0a0;
+            border-radius: 2px;
+            padding: 3px 5px;
+            selection-background-color: #b8b8b8;
+            selection-color: #333333;
         }
         QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
-            border: 1px solid #0078d4;
+            border: 1px solid #808080;
         }
-        
-        /* 下拉框 */
+
+        /* ========== 下拉框 ========== */
         QComboBox {
             background-color: #ffffff;
-            color: #2c3e50;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            padding: 6px 8px;
+            color: #333333;
+            border: 1px solid #a0a0a0;
+            border-radius: 2px;
+            padding: 3px 5px;
         }
         QComboBox:hover {
-            border: 1px solid #0078d4;
+            border: 1px solid #808080;
         }
         QComboBox::drop-down {
             border: none;
-            width: 20px;
+            width: 16px;
         }
         QComboBox QAbstractItemView {
             background-color: #ffffff;
-            color: #2c3e50;
-            border: 1px solid #e1e4e8;
-            selection-background-color: #0078d4;
-            selection-color: white;
+            color: #333333;
+            border: 1px solid #a0a0a0;
+            selection-background-color: #c0c0c0;
+            selection-color: #333333;
         }
-        
-        /* 树形控件 */
+
+        /* ========== 树形控件（左侧导航栏） ========== */
         QTreeWidget {
-            background-color: #ffffff;
-            color: #2c3e50;
-            border: 1px solid #e1e4e8;
-            border-radius: 4px;
+            background-color: #f0f0f0;
+            color: #333333;
+            border: 1px solid #c0c0c0;
             outline: 0;
-            show-decoration-selected: 0;
         }
         QTreeWidget::item {
-            padding: 8px;
-            border-radius: 4px;
-            margin: 1px 2px;
-            outline: 0;
-            border: 0;
+            padding: 3px 5px;
+            border-radius: 2px;
         }
         QTreeWidget::item:hover {
-            background-color: #f0f0f0;
+            background-color: #e8e8e8;
         }
         QTreeWidget::item:selected {
-            background-color: transparent;
-            color: #2c3e50;
-            border: 0;
-            outline: 0;
-        }
-        QTreeWidget::item:selected:active {
-            background-color: transparent;
-            outline: 0;
-            border: 0;
-        }
-        QTreeWidget::item:selected:!active {
-            background-color: transparent;
-            outline: 0;
-            border: 0;
-        }
-        QTreeWidget::item:focus {
-            background-color: transparent;
-            outline: 0;
-            border: 0;
+            background-color: #b8b8b8;
+            color: #333333;
         }
         QTreeWidget:focus {
-            outline: 0;
-            border: 1px solid #e1e4e8;
+            border: 1px solid #808080;
         }
-        QTreeWidget::branch {
-            background: transparent;
-        }
-        QTreeWidget::branch:has-children:!has-siblings:closed,
-        QTreeWidget::branch:closed:has-children:has-siblings {
-            border-image: none;
-            image: none;
-        }
-        QTreeWidget::branch:open:has-children:!has-siblings,
-        QTreeWidget::branch:open:has-children:has-siblings {
-            border-image: none;
-            image: none;
-        }
-        
-        /* 表格 */
+
+        /* ========== 表格 ========== */
         QTableWidget {
             background-color: #ffffff;
-            color: #2c3e50;
-            gridline-color: #e1e4e8;
-            border: 1px solid #e1e4e8;
-            border-radius: 4px;
+            color: #333333;
+            gridline-color: #d0d0d0;
+            border: 1px solid #a0a0a0;
         }
         QTableWidget::item {
-            padding: 4px;
+            padding: 3px;
+            border: 1px solid #e8e8e8;
         }
         QTableWidget::item:selected {
-            background-color: #d8d8d8;
-            color: #2c3e50;
+            background-color: #b8b8b8;
+            color: #333333;
         }
         QHeaderView::section {
-            background-color: #f5f6fa;
-            color: #2c3e50;
-            border: none;
-            border-right: 1px solid #e1e4e8;
-            border-bottom: 1px solid #e1e4e8;
-            padding: 6px;
+            background-color: #e8e8e8;
+            color: #333333;
+            border: 1px solid #c0c0c0;
+            padding: 4px;
             font-weight: bold;
         }
-        
-        /* 标签页 */
+
+        /* ========== 标签页 ========== */
         QTabWidget::pane {
-            border: 1px solid #e1e4e8;
-            border-radius: 4px;
+            border: 1px solid #a0a0a0;
             background-color: #ffffff;
         }
         QTabBar::tab {
-            background-color: #f5f6fa;
-            color: #2c3e50;
-            border: none;
-            border-top-left-radius: 4px;
-            border-top-right-radius: 4px;
-            padding: 8px 16px;
-            margin-right: 2px;
+            background-color: #e8e8e8;
+            color: #333333;
+            border: 1px solid #c0c0c0;
+            border-bottom: none;
+            border-top-left-radius: 3px;
+            border-top-right-radius: 3px;
+            padding: 5px 12px;
+            margin-right: 1px;
         }
         QTabBar::tab:selected {
-            background-color: #d8d8d8;
-            color: #2c3e50;
+            background-color: #ffffff;
+            color: #333333;
+            border-bottom: 1px solid #ffffff;
         }
         QTabBar::tab:hover {
-            background-color: #e8e8e8;
+            background-color: #d8d8d8;
         }
-        
-        /* 滚动条 */
+
+        /* ========== 滚动条 ========== */
         QScrollBar:vertical {
-            background-color: #f5f6fa;
-            width: 12px;
-            border-radius: 6px;
+            background-color: #f0f0f0;
+            width: 14px;
+            border: 1px solid #c0c0c0;
         }
         QScrollBar::handle:vertical {
-            background-color: #d1d5db;
-            border-radius: 6px;
+            background-color: #c0c0c0;
             min-height: 20px;
+            border-radius: 2px;
+            margin: 2px;
         }
         QScrollBar::handle:vertical:hover {
-            background-color: #9ca3af;
+            background-color: #a0a0a0;
         }
         QScrollBar:horizontal {
-            background-color: #f5f6fa;
-            height: 12px;
-            border-radius: 6px;
+            background-color: #f0f0f0;
+            height: 14px;
+            border: 1px solid #c0c0c0;
         }
         QScrollBar::handle:horizontal {
-            background-color: #d1d5db;
-            border-radius: 6px;
+            background-color: #c0c0c0;
             min-width: 20px;
+            border-radius: 2px;
+            margin: 2px;
         }
         QScrollBar::handle:horizontal:hover {
-            background-color: #9ca3af;
+            background-color: #a0a0a0;
         }
         QScrollBar::add-line, QScrollBar::sub-line {
             border: none;
             background: none;
         }
-        
-        /* 状态栏 */
+
+        /* ========== 状态栏 ========== */
         QStatusBar {
-            background-color: #ffffff;
-            color: #2c3e50;
-            border-top: 1px solid #e1e4e8;
+            background-color: #e8e8e8;
+            color: #333333;
+            border-top: 1px solid #c0c0c0;
         }
-        
-        /* 分割器 */
+
+        /* ========== 分割器 ========== */
         QSplitter::handle {
-            background-color: #e1e4e8;
+            background-color: #c0c0c0;
         }
         QSplitter::handle:hover {
-            background-color: #0078d4;
+            background-color: #808080;
         }
-        
-        /* 对话框 */
+
+        /* ========== 对话框 ========== */
         QDialog {
-            background-color: #ffffff;
+            background-color: #f0f0f0;
         }
-        
-        /* 标签 */
+
+        /* ========== 标签 ========== */
         QLabel {
-            color: #2c3e50;
+            color: #333333;
         }
-        
-        /* 复选框 */
+
+        /* ========== 复选框 ========== */
         QCheckBox {
-            color: #2c3e50;
-            spacing: 8px;
+            color: #333333;
+            spacing: 5px;
         }
         QCheckBox::indicator {
-            width: 18px;
-            height: 18px;
-            border: 2px solid #d1d5db;
-            border-radius: 3px;
+            width: 16px;
+            height: 16px;
+            border: 1px solid #a0a0a0;
+            border-radius: 2px;
             background-color: #ffffff;
         }
         QCheckBox::indicator:checked {
-            background-color: #0078d4;
-            border-color: #0078d4;
+            background-color: #808080;
+            border-color: #808080;
         }
-        
-        /* 进度条 */
+
+        /* ========== 进度条 ========== */
         QProgressBar {
-            background-color: #f5f6fa;
-            border: 1px solid #e1e4e8;
-            border-radius: 4px;
+            background-color: #e8e8e8;
+            border: 1px solid #a0a0a0;
+            border-radius: 2px;
             text-align: center;
-            color: #2c3e50;
+            color: #333333;
         }
         QProgressBar::chunk {
-            background-color: #0078d4;
-            border-radius: 3px;
+            background-color: #909090;
         }
     """)
 

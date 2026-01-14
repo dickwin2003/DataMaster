@@ -1,5 +1,5 @@
 """
-文件导入对话框 - 支持 CSV、JSON 和 Excel 文件导入
+文件导入对话框 - 支持 CSV、JSON、Excel 和 Parquet 文件导入
 """
 import csv
 import json
@@ -157,7 +157,7 @@ class FileImportDialog(QDialog):
         
         self.file_path_input = QLineEdit()
         self.file_path_input.setReadOnly(True)
-        self.file_path_input.setPlaceholderText("请选择 CSV 或 JSON 文件...")
+        self.file_path_input.setPlaceholderText("请选择 CSV、JSON、Excel 或 Parquet 文件...")
         file_layout.addWidget(self.file_path_input)
         
         browse_btn = QPushButton("📁 浏览...")
@@ -312,14 +312,14 @@ class FileImportDialog(QDialog):
     def browse_file(self):
         """浏览文件"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择文件", "", 
-            "支持的文件 (*.csv *.json *.xlsx *.xls);;CSV 文件 (*.csv);;JSON 文件 (*.json);;Excel 文件 (*.xlsx *.xls);;所有文件 (*)"
+            self, "选择文件", "",
+            "支持的文件 (*.csv *.json *.xlsx *.xls *.parquet);;CSV 文件 (*.csv);;JSON 文件 (*.json);;Excel 文件 (*.xlsx *.xls);;Parquet 文件 (*.parquet);;所有文件 (*)"
         )
-        
+
         if file_path:
             self.file_path = file_path
             self.file_path_input.setText(file_path)
-            
+
             # 根据扩展名判断文件类型
             ext = Path(file_path).suffix.lower()
             if ext == '.csv':
@@ -331,8 +331,11 @@ class FileImportDialog(QDialog):
             elif ext in ['.xlsx', '.xls']:
                 self.file_type = 'excel'
                 self.parse_excel()
+            elif ext == '.parquet':
+                self.file_type = 'parquet'
+                self.parse_parquet()
             else:
-                QMessageBox.warning(self, "警告", "不支持的文件格式，请选择 CSV、JSON 或 Excel 文件")
+                QMessageBox.warning(self, "警告", "不支持的文件格式，请选择 CSV、JSON、Excel 或 Parquet 文件")
     
     def parse_csv(self):
         """解析 CSV 文件"""
@@ -500,7 +503,58 @@ class FileImportDialog(QDialog):
             import traceback
             error_detail = traceback.format_exc()
             QMessageBox.critical(self, "错误", f"解析 Excel 文件失败:\n\n{str(e)}\n\n{error_detail}")
-    
+
+    def parse_parquet(self):
+        """解析 Parquet 文件"""
+        try:
+            # 尝试使用 pandas 读取 Parquet
+            try:
+                import pandas as pd
+                df = pd.read_parquet(self.file_path)
+
+                # 转换为字典列表
+                self.all_columns = list(df.columns)
+                self.parsed_data = df.fillna('').astype(str).to_dict('records')
+
+            except ImportError:
+                QMessageBox.critical(
+                    self, "错误",
+                    "读取 Parquet 文件需要安装 pandas 和 pyarrow 库\n\n"
+                    "请运行以下命令安装:\n"
+                    "pip install pandas pyarrow"
+                )
+                return
+
+            if not self.parsed_data:
+                QMessageBox.warning(self, "警告", "Parquet 文件为空")
+                return
+
+            # 自动设置表名
+            table_name = Path(self.file_path).stem
+            self.table_name_input.setText(table_name)
+
+            # 更新字段列表
+            self.update_fields_list()
+
+            # 更新预览
+            self.update_preview()
+
+            # 启用导入按钮
+            self.import_btn.setEnabled(True)
+
+            # 显示成功消息
+            QMessageBox.information(
+                self, "成功",
+                f"成功解析 Parquet 文件\n\n"
+                f"字段数: {len(self.all_columns)}\n"
+                f"数据行数: {len(self.parsed_data)}"
+            )
+
+        except Exception as e:
+            import traceback
+            error_detail = traceback.format_exc()
+            QMessageBox.critical(self, "错误", f"解析 Parquet 文件失败:\n\n{str(e)}\n\n{error_detail}")
+
     def flatten_json_list(self, data):
         """展平 JSON 数组"""
         result = []

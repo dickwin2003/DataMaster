@@ -55,7 +55,7 @@ class AISQLGenerator:
                     {"role": "user", "content": prompt}
                 ],
                 "temperature": 0.3,
-                "max_tokens": 1000
+                "max_tokens": 2000  # 增加以支持更复杂的 SQL
             }
             
             response = requests.post(
@@ -67,11 +67,18 @@ class AISQLGenerator:
             
             if response.status_code == 200:
                 result = response.json()
-                sql = result['choices'][0]['message']['content'].strip()
-                
+                raw_content = result['choices'][0]['message']['content'].strip()
+
+                # 调试：打印原始响应
+                print(f"[AI SQL Generator] Raw response: {raw_content[:200]}...")
+
                 # 清理 SQL（移除代码块标记）
-                sql = self._clean_sql(sql)
-                
+                sql = self._clean_sql(raw_content)
+
+                # 检查清理后的 SQL 是否有效
+                if not sql or sql == ';':
+                    return False, "AI 未能生成有效的 SQL 语句，请尝试更详细的描述"
+
                 return True, sql
             else:
                 return False, f"API 错误: {response.status_code} - {response.text}"
@@ -83,34 +90,48 @@ class AISQLGenerator:
         """构建系统提示"""
         prompt = f"""你是一个专业的 {database_type} SQL 专家。你的任务是根据用户的自然语言描述生成准确的 SQL 查询语句。
 
-规则:
-1. 只返回 SQL 语句，不要有任何解释或额外文字
-2. SQL 语句必须符合 {database_type} 语法
-3. 使用提供的表和列名
-4. 确保 SQL 语句是安全的，不包含危险操作
-5. 优先使用 SELECT 查询
+**重要规则:**
+1. **只返回 SQL 语句，不要有任何解释、说明或额外文字**
+2. 不要使用 Markdown 代码块格式（不要用 ```sql 或 ```）
+3. 直接以 SELECT、INSERT、UPDATE、DELETE 等 SQL 关键字开头
+4. SQL 语句必须符合 {database_type} 语法
+5. 使用提供的表和列名，确保大小写正确
+6. 确保 SQL 语句是安全的，不包含危险操作（如 DROP、TRUNCATE 等，除非用户明确要求）
+7. 优先使用 SELECT 查询
+8. SQL 语句以分号结尾
+
+示例格式：
+SELECT * FROM table_name WHERE condition;
 """
-        
+
         if schema_info:
-            prompt += "\n\n数据库架构信息:\n"
+            prompt += "\n**数据库架构信息:**\n"
             for table_name, columns in schema_info.items():
                 prompt += f"\n表名: {table_name}\n"
                 prompt += f"列: {', '.join(columns)}\n"
-        
+
         return prompt
 
     def _clean_sql(self, sql: str) -> str:
         """清理 SQL 语句"""
-        # 移除 Markdown 代码块标记
-        sql = sql.replace('```sql', '').replace('```', '')
-        
+        if not sql:
+            return ''
+
+        # 移除 Markdown 代码块标记（支持多种格式）
+        sql = sql.replace('```sql', '').replace('```SQL', '')
+        sql = sql.replace('```', '')
+
         # 移除前后空白
         sql = sql.strip()
-        
-        # 确保以分号结尾
+
+        # 如果清理后为空，返回空字符串
+        if not sql:
+            return ''
+
+        # 确保以分号结尾（但不要给空 SQL 添加分号）
         if not sql.endswith(';'):
             sql += ';'
-        
+
         return sql
 
     def test_connection(self) -> tuple[bool, str]:

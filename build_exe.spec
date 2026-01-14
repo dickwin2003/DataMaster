@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-DataTool PyInstaller 配置文件
+DataMaster PyInstaller 配置文件
 使用方法: pyinstaller build_exe.spec
 """
 import os
@@ -122,7 +122,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='DataTool',
+    name='DataMaster',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

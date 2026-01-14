@@ -533,7 +533,28 @@ class ConfigManager:
             return False
         finally:
             conn.close()
-    
+
+    def update_sql_task(self, task_id: int, task_name: str, sql_content: str,
+                       description: str = None, connection_name: str = None) -> bool:
+        """更新 SQL 任务"""
+        conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        cursor = conn.cursor()
+
+        try:
+            cursor.execute('''
+                UPDATE sql_tasks
+                SET task_name = ?, sql_content = ?, description = ?, connection_name = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            ''', (task_name, sql_content, description, connection_name, task_id))
+            conn.commit()
+            return True
+        except Exception as e:
+            conn.rollback()
+            print(f"更新 SQL 任务失败: {e}")
+            return False
+        finally:
+            conn.close()
+
     # ==================== 常用片段管理 ====================
     
     def get_all_snippets(self) -> List[Dict[str, Any]]:
@@ -587,7 +608,7 @@ class ConfigManager:
         """删除常用片段"""
         conn = sqlite3.connect(self.db_path, check_same_thread=False)
         cursor = conn.cursor()
-        
+
         try:
             cursor.execute('DELETE FROM common_snippets WHERE id = ?', (snippet_id,))
             conn.commit()
@@ -598,7 +619,28 @@ class ConfigManager:
             return False
         finally:
             conn.close()
-    
+
+    def update_snippet(self, snippet_id: int, snippet_name: str, snippet_content: str,
+                       description: str = None, category: str = 'general') -> bool:
+        """更新常用片段"""
+        conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        cursor = conn.cursor()
+
+        try:
+            cursor.execute('''
+                UPDATE common_snippets
+                SET snippet_name = ?, snippet_content = ?, description = ?, category = ?
+                WHERE id = ?
+            ''', (snippet_name, snippet_content, description, category, snippet_id))
+            conn.commit()
+            return True
+        except Exception as e:
+            conn.rollback()
+            print(f"更新常用片段失败: {e}")
+            return False
+        finally:
+            conn.close()
+
     # ==================== 数据迁移 ====================
     
     def migrate_from_json(self, connections_json: str = None, ai_config_json: str = None):

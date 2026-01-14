@@ -31,8 +31,13 @@ class DuckDBConnector:
     def disconnect(self):
         """断开数据库连接"""
         if self._connection:
-            self._connection.close()
-            self._connection = None
+            try:
+                self._connection.close()
+            except Exception:
+                # 连接可能已经关闭，忽略错误
+                pass
+            finally:
+                self._connection = None
 
     def is_connected(self) -> bool:
         """检查是否已连接"""
