@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 # 添加 src 目录到路径
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from core.db_connector_duckdb import DuckDBConnector
 

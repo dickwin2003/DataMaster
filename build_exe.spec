@@ -47,7 +47,6 @@ excludes = [
     'sphinx', 'docutils',
     # 其他不需要的
     'pytz', 'tzdata',
-    'pyarrow',
     'numba',
     'llvmlite',
     'zmq',
@@ -72,6 +71,10 @@ a = Analysis(
         'pymysql',
         'duckdb',
         'sqlite3',
+        'pyarrow',
+        'pyarrow.parquet',
+        'pyarrow.lib',
+        'pyarrow.types',
         # 其他依赖
         'requests',
         'pandas',
@@ -89,6 +92,7 @@ a = Analysis(
         'src.core.insert_generator',
         'src.core.file_exporter',
         'src.core.ai_sql_generator',
+        'src.core.db_exporter',
         'src.core.cross_db_executor',
         'src.core.config_manager',
         'src.gui',
@@ -135,5 +139,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,  # 可以添加 .ico 图标文件路径
+    icon='icon.png',  # 数据库图标
 )

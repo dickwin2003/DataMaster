@@ -39,12 +39,24 @@ class DBConnector:
                 'charset': self.config.get('charset', 'utf8mb4'),
                 'cursorclass': pymysql.cursors.Cursor
             }
-            
+
             # 只有在指定了数据库时才添加 database 参数
             if database:
                 connect_params['database'] = database
-            
+
             self._connection = pymysql.connect(**connect_params)
+
+            # 连接成功后，设置标准的 SQL_MODE 和字符集
+            with self.get_cursor() as cursor:
+                # 设置宽松的 SQL_MODE（与其他客户端保持一致）
+                cursor.execute("SET SESSION sql_mode = ''")
+
+                # 设置字符集为 utf8mb4
+                cursor.execute("SET NAMES 'utf8mb4'")
+
+                # 设置时区
+                cursor.execute("SET SESSION time_zone = '+8:00'")
+
             return True, "连接成功"
         except Exception as e:
             return False, f"连接失败: {str(e)}"

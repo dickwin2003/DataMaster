@@ -2092,7 +2092,7 @@ class MainWindow(QMainWindow):
         conn_submenu.addSeparator()
         
         refresh_conn_action = QAction(self._mnemonic(self.tr('menu_refresh'), 'R'), self)
-        refresh_conn_action.setShortcut(QKeySequence("F5"))
+        refresh_conn_action.setShortcut(QKeySequence("Ctrl+R"))
         refresh_conn_action.triggered.connect(self.refresh_connections)
         conn_submenu.addAction(refresh_conn_action)
         
@@ -3843,7 +3843,7 @@ GROUP BY TABLE_SCHEMA;
             )
             return
         
-        dialog = CrossDBTransferDialog(self, self.connections, self.active_connectors)
+        dialog = CrossDBTransferDialog(self, self.connections, self.active_connectors, self.language_manager)
         dialog.exec_()
     
     def generate_sql_from_ai(self):
@@ -3943,7 +3943,7 @@ GROUP BY TABLE_SCHEMA;
             return
         
         # 使用文件导入对话框（支持 CSV、JSON、Excel）
-        dialog = FileImportDialog(self, self.current_connector)
+        dialog = FileImportDialog(self, self.current_connector, self.language_manager)
         if dialog.exec_() == QDialog.Accepted:
             # 刷新当前连接的数据库对象树
             # 找到当前活动的连接节点
@@ -4458,7 +4458,7 @@ GROUP BY TABLE_SCHEMA;
             QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_no_connection'))
             return
         
-        dialog = FileImportDialog(self, self.current_connector)
+        dialog = FileImportDialog(self, self.current_connector, self.language_manager)
         if dialog.exec_() == QDialog.Accepted:
             # 刷新数据库对象树
             self.refresh_database_objects()

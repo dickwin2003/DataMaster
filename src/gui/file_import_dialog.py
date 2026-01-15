@@ -14,30 +14,44 @@ from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QFont
 
 
+class I18nMixin:
+    """国际化混入类"""
+    @property
+    def tr(self):
+        """获取翻译方法"""
+        if hasattr(self, 'language_manager'):
+            return self.language_manager.get_text
+        def fallback(key, *args):
+            return key.format(*args) if args else key
+        return fallback
+
+
 class FileImportThread(QThread):
     """文件导入线程"""
     progress = pyqtSignal(int, str)
     finished = pyqtSignal(bool, str, int)
-    
-    def __init__(self, connector, table_name, columns, data, import_mode="create"):
+
+    def __init__(self, connector, table_name, columns, data, import_mode="create", tr=None):
         super().__init__()
         self.connector = connector
         self.table_name = table_name
         self.columns = columns
         self.data = data
         self.import_mode = import_mode  # create, append, replace
-    
+        # 翻译函数
+        self.tr = tr or (lambda key, *args: key.format(*args) if args else key)
+
     def run(self):
         try:
             from core.sql_executor import SQLExecutor
-            
+
             executor = SQLExecutor(self.connector)
-            
+
             # 获取数据库类型，决定使用的引号类型
             db_type = "MySQL"
             if hasattr(self.connector, 'get_database_type'):
                 db_type = self.connector.get_database_type()
-            
+
             # 根据数据库类型选择标识符引号
             if db_type in ['MySQL', 'StarRocks']:
                 quote = '`'  # MySQL 使用反引号
@@ -45,63 +59,63 @@ class FileImportThread(QThread):
                 quote = '"'  # SQLite 和 DuckDB 使用双引号
             else:
                 quote = '"'  # 默认使用双引号
-            
+
             # 根据导入模式处理
             if self.import_mode == "create":
                 # 创建新表
-                self.progress.emit(10, "正在创建表...")
-                
+                self.progress.emit(10, self.tr('file_import_creating_table'))
+
                 column_defs = []
                 for col in self.columns:
                     column_defs.append(f'{quote}{col}{quote} TEXT')
-                
+
                 create_sql = f"CREATE TABLE IF NOT EXISTS {quote}{self.table_name}{quote} ({', '.join(column_defs)})"
                 success, message = executor.execute(create_sql)
-                
+
                 if not success:
-                    self.finished.emit(False, f"创建表失败: {message}", 0)
+                    self.finished.emit(False, self.tr('file_import_create_table_failed', message), 0)
                     return
-            
+
             elif self.import_mode == "replace":
                 # 清空现有表
-                self.progress.emit(10, "正在清空表...")
+                self.progress.emit(10, self.tr('file_import_emptying_table'))
                 delete_sql = f"DELETE FROM {quote}{self.table_name}{quote}"
                 success, message = executor.execute(delete_sql)
-                
+
                 if not success:
-                    self.finished.emit(False, f"清空表失败: {message}", 0)
+                    self.finished.emit(False, self.tr('file_import_empty_failed', message), 0)
                     return
-            
+
             # append 模式不需要额外操作，直接插入数据
-            
+
             # 插入数据
-            self.progress.emit(30, f"正在插入数据，共 {len(self.data)} 行...")
-            
+            self.progress.emit(30, self.tr('file_import_inserting_data', len(self.data)))
+
             batch_size = 1000
             total_inserted = 0
-            
+
             # 获取连接和游标
             connection = self.connector.get_connection()
             cursor = connection.cursor()
-            
+
             # 根据数据库类型选择占位符
             if db_type in ['MySQL', 'StarRocks']:
                 placeholder = '%s'
             else:
                 placeholder = '?'
-            
+
             for i in range(0, len(self.data), batch_size):
                 batch = self.data[i:i + batch_size]
-                
+
                 # 构建批量插入语句
                 placeholders = ', '.join([placeholder for _ in self.columns])
                 insert_sql = f"INSERT INTO {quote}{self.table_name}{quote} ({', '.join([f'{quote}{c}{quote}' for c in self.columns])}) VALUES ({placeholders})"
-                
+
                 # 执行批量插入
                 for row in batch:
                     # 转换为元组
                     values = tuple(str(row.get(col, '')) for col in self.columns)
-                    
+
                     # 直接使用连接器执行，不使用 SQLExecutor
                     try:
                         cursor.execute(insert_sql, values)
@@ -114,7 +128,7 @@ class FileImportThread(QThread):
                         print(f"值: {values}")
                         print(traceback.format_exc())
                         continue
-                
+
                 # 批量提交
                 try:
                     connection.commit()
@@ -122,22 +136,23 @@ class FileImportThread(QThread):
                     import traceback
                     print(f"提交失败: {str(e)}")
                     print(traceback.format_exc())
-                
+
                 progress_pct = 30 + int((i + len(batch)) / len(self.data) * 60)
-                self.progress.emit(progress_pct, f"已插入 {total_inserted}/{len(self.data)} 行...")
-            
-            self.progress.emit(100, "导入完成！")
-            self.finished.emit(True, f"成功导入 {total_inserted} 行数据", total_inserted)
-            
+                self.progress.emit(progress_pct, self.tr('file_import_inserted_n_of_m', total_inserted, len(self.data)))
+
+            self.progress.emit(100, self.tr('file_import_complete'))
+            self.finished.emit(True, self.tr('file_import_success', total_inserted), total_inserted)
+
         except Exception as e:
-            self.finished.emit(False, f"导入失败: {str(e)}", 0)
+            self.finished.emit(False, self.tr('file_import_failed', str(e)), 0)
 
 
-class FileImportDialog(QDialog):
+class FileImportDialog(QDialog, I18nMixin):
     """文件导入对话框"""
-    
-    def __init__(self, parent=None, connector=None):
+
+    def __init__(self, parent=None, connector=None, language_manager=None):
         super().__init__(parent)
+        self.language_manager = language_manager
         self.connector = connector
         self.file_path = None
         self.file_type = None
@@ -146,151 +161,151 @@ class FileImportDialog(QDialog):
         self.init_ui()
     
     def init_ui(self):
-        self.setWindowTitle("导入文件")
+        self.setWindowTitle(self.tr('file_import_title'))
         self.resize(900, 700)
-        
+
         layout = QVBoxLayout()
-        
+
         # 文件选择区域
-        file_group = QGroupBox("1. 选择文件")
+        file_group = QGroupBox("1. " + self.tr('file_import_select_file'))
         file_layout = QHBoxLayout()
-        
+
         self.file_path_input = QLineEdit()
         self.file_path_input.setReadOnly(True)
-        self.file_path_input.setPlaceholderText("请选择 CSV、JSON、Excel 或 Parquet 文件...")
+        self.file_path_input.setPlaceholderText(self.tr('file_import_support_types'))
         file_layout.addWidget(self.file_path_input)
-        
-        browse_btn = QPushButton("📁 浏览...")
+
+        browse_btn = QPushButton("📁 " + self.tr('browse'))
         browse_btn.clicked.connect(self.browse_file)
         file_layout.addWidget(browse_btn)
-        
+
         file_group.setLayout(file_layout)
         layout.addWidget(file_group)
-        
+
         # 分割器
         splitter = QSplitter(Qt.Horizontal)
-        
+
         # 左侧：字段选择
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
-        
-        fields_group = QGroupBox("2. 选择要导入的字段")
+
+        fields_group = QGroupBox("2. " + self.tr('file_import_column_name'))
         fields_layout = QVBoxLayout()
-        
+
         # 全选/取消全选
         select_layout = QHBoxLayout()
-        select_all_btn = QPushButton("全选")
+        select_all_btn = QPushButton(self.tr('select_all'))
         select_all_btn.clicked.connect(self.select_all_fields)
         select_layout.addWidget(select_all_btn)
-        
-        deselect_all_btn = QPushButton("取消全选")
+
+        deselect_all_btn = QPushButton(self.tr('cancel_select_all'))
         deselect_all_btn.clicked.connect(self.deselect_all_fields)
         select_layout.addWidget(deselect_all_btn)
         select_layout.addStretch()
         fields_layout.addLayout(select_layout)
-        
+
         # 字段列表
         self.fields_list = QListWidget()
         fields_layout.addWidget(self.fields_list)
-        
+
         fields_group.setLayout(fields_layout)
         left_layout.addWidget(fields_group)
-        
+
         splitter.addWidget(left_panel)
-        
+
         # 右侧：数据预览
         right_panel = QWidget()
         right_layout = QVBoxLayout(right_panel)
-        
-        preview_group = QGroupBox("3. 数据预览 (前 100 行)")
+
+        preview_group = QGroupBox("3. " + self.tr('file_import_preview'))
         preview_layout = QVBoxLayout()
-        
+
         self.preview_table = QTableWidget()
         self.preview_table.setAlternatingRowColors(True)
         preview_layout.addWidget(self.preview_table)
-        
+
         preview_group.setLayout(preview_layout)
         right_layout.addWidget(preview_group)
-        
+
         splitter.addWidget(right_panel)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
-        
+
         layout.addWidget(splitter)
-        
+
         # 导入设置
-        import_group = QGroupBox("4. 导入设置")
+        import_group = QGroupBox("4. " + self.tr('menu_import_file'))
         import_layout = QVBoxLayout()
-        
+
         # 数据库选择（仅 MySQL/StarRocks 显示）
         db_select_layout = QHBoxLayout()
-        db_select_layout.addWidget(QLabel("目标数据库:"))
-        
+        db_select_layout.addWidget(QLabel(self.tr('databases_list')))
+
         self.database_combo = QComboBox()
         self.database_combo.currentTextChanged.connect(self.on_database_changed)
         db_select_layout.addWidget(self.database_combo)
         db_select_layout.addStretch()
         import_layout.addLayout(db_select_layout)
-        
+
         # 加载数据库列表
         self.load_databases()
-        
+
         # 表选择方式
         table_mode_layout = QHBoxLayout()
-        table_mode_layout.addWidget(QLabel("导入方式:"))
-        
+        table_mode_layout.addWidget(QLabel(self.tr('file_import_import_mode')))
+
         self.table_mode_combo = QComboBox()
-        self.table_mode_combo.addItem("新建表")
+        self.table_mode_combo.addItem(self.tr('file_import_mode_create'))
         self.table_mode_combo.addItem("导入到现有表")
         self.table_mode_combo.currentTextChanged.connect(self.on_table_mode_changed)
         table_mode_layout.addWidget(self.table_mode_combo)
         table_mode_layout.addStretch()
         import_layout.addLayout(table_mode_layout)
-        
+
         # 表名输入/选择
         table_select_layout = QHBoxLayout()
-        table_select_layout.addWidget(QLabel("目标表名:"))
-        
+        table_select_layout.addWidget(QLabel(self.tr('file_import_table_name')))
+
         # 新建表名输入框
         self.table_name_input = QLineEdit()
-        self.table_name_input.setPlaceholderText("输入新表名...")
+        self.table_name_input.setPlaceholderText(self.tr('enter_table_name'))
         table_select_layout.addWidget(self.table_name_input)
-        
+
         # 现有表选择下拉框
         self.existing_table_combo = QComboBox()
         self.existing_table_combo.setVisible(False)
         table_select_layout.addWidget(self.existing_table_combo)
-        
+
         table_select_layout.addStretch()
         import_layout.addLayout(table_select_layout)
-        
+
         # 导入模式（仅在选择现有表时显示）
         import_mode_layout = QHBoxLayout()
-        import_mode_layout.addWidget(QLabel("导入模式:"))
-        
+        import_mode_layout.addWidget(QLabel(self.tr('file_import_import_mode')))
+
         self.import_mode_combo = QComboBox()
-        self.import_mode_combo.addItem("追加数据", "append")
-        self.import_mode_combo.addItem("清空后导入", "replace")
+        self.import_mode_combo.addItem(self.tr('file_import_mode_append'), "append")
+        self.import_mode_combo.addItem(self.tr('file_import_mode_replace'), "replace")
         self.import_mode_combo.setVisible(False)
         import_mode_layout.addWidget(self.import_mode_combo)
         import_mode_layout.addStretch()
         import_layout.addLayout(import_mode_layout)
-        
+
         import_group.setLayout(import_layout)
         layout.addWidget(import_group)
-        
+
         # 加载现有表列表
         self.load_existing_tables()
-        
+
         # 进度条
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
         layout.addWidget(self.progress_bar)
-        
+
         # 按钮
         button_layout = QHBoxLayout()
-        
-        self.import_btn = QPushButton("🚀 开始导入")
+
+        self.import_btn = QPushButton("🚀 " + self.tr('file_import_import_btn'))
         self.import_btn.clicked.connect(self.start_import)
         self.import_btn.setEnabled(False)
         self.import_btn.setStyleSheet(
@@ -335,7 +350,7 @@ class FileImportDialog(QDialog):
                 self.file_type = 'parquet'
                 self.parse_parquet()
             else:
-                QMessageBox.warning(self, "警告", "不支持的文件格式，请选择 CSV、JSON、Excel 或 Parquet 文件")
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_unsupported_format'))
     
     def parse_csv(self):
         """解析 CSV 文件"""
@@ -346,7 +361,7 @@ class FileImportDialog(QDialog):
                 self.parsed_data = list(reader)
             
             if not self.parsed_data:
-                QMessageBox.warning(self, "警告", "CSV 文件为空")
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_csv_empty'))
                 return
             
             # 自动设置表名
@@ -364,16 +379,14 @@ class FileImportDialog(QDialog):
             
             # 显示成功消息
             QMessageBox.information(
-                self, "成功", 
-                f"成功解析 CSV 文件\n\n"
-                f"字段数: {len(self.all_columns)}\n"
-                f"数据行数: {len(self.parsed_data)}"
+                self, self.tr('dialog_success'),
+                self.tr('file_import_success_parse_csv', len(self.all_columns), len(self.parsed_data))
             )
             
         except Exception as e:
             import traceback
             error_detail = traceback.format_exc()
-            QMessageBox.critical(self, "错误", f"解析 CSV 文件失败:\n\n{str(e)}\n\n{error_detail}")
+            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('file_import_failed_parse_csv', str(e), error_detail))
     
     def parse_json(self):
         """解析 JSON 文件"""
@@ -510,18 +523,21 @@ class FileImportDialog(QDialog):
             # 尝试使用 pandas 读取 Parquet
             try:
                 import pandas as pd
-                df = pd.read_parquet(self.file_path)
+                import pyarrow.parquet as pq
+                # 显式使用 pyarrow 引擎
+                df = pd.read_parquet(self.file_path, engine='pyarrow')
 
                 # 转换为字典列表
                 self.all_columns = list(df.columns)
                 self.parsed_data = df.fillna('').astype(str).to_dict('records')
 
-            except ImportError:
+            except ImportError as e:
                 QMessageBox.critical(
                     self, "错误",
-                    "读取 Parquet 文件需要安装 pandas 和 pyarrow 库\n\n"
-                    "请运行以下命令安装:\n"
-                    "pip install pandas pyarrow"
+                    f"读取 Parquet 文件需要安装 pandas 和 pyarrow 库\n\n"
+                    f"缺少模块: {str(e)}\n\n"
+                    f"请运行以下命令安装:\n"
+                    f"pip install pandas pyarrow"
                 )
                 return
 
@@ -802,7 +818,7 @@ class FileImportDialog(QDialog):
     def start_import(self):
         """开始导入"""
         if not self.connector or not self.connector.is_connected():
-            QMessageBox.warning(self, "警告", "请先连接数据库")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_not_connected'))
             return
         
         # 确保使用正确的数据库
@@ -815,68 +831,68 @@ class FileImportDialog(QDialog):
                     cursor.execute(f"USE `{selected_db}`")
                     cursor.close()
                 except Exception as e:
-                    QMessageBox.warning(self, "警告", f"切换数据库失败: {str(e)}")
+                    QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_switch_db_failed', str(e)))
                     return
-        
+
         # 获取表名
-        if self.table_mode_combo.currentText() == "新建表":
+        if self.table_mode_combo.currentText() == self.tr('file_import_mode_create'):
             table_name = self.table_name_input.text().strip()
             if not table_name:
-                QMessageBox.warning(self, "警告", "请输入目标表名")
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_enter_table_name'))
                 return
             import_mode = "create"
         else:  # 导入到现有表
             if self.existing_table_combo.currentIndex() == 0:
-                QMessageBox.warning(self, "警告", "请选择目标表")
+                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_select_table'))
                 return
             table_name = self.existing_table_combo.currentText()
             import_mode = self.import_mode_combo.currentData()
-        
+
         selected_columns = self.get_selected_columns()
         if not selected_columns:
-            QMessageBox.warning(self, "警告", "请至少选择一个字段")
+            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_select_at_least_one'))
             return
-        
+
         # 准备数据
         import_data = []
         for row in self.parsed_data:
             import_row = {col: row.get(col, '') for col in selected_columns}
             import_data.append(import_row)
-        
+
         # 确认导入
         reply = QMessageBox.question(
-            self, "确认导入",
-            f"将导入 {len(import_data)} 行数据到表 '{table_name}'，是否继续？",
+            self, self.tr('file_import_confirm_import'),
+            self.tr('file_import_confirm_import_msg', len(import_data), table_name),
             QMessageBox.Yes | QMessageBox.No
         )
-        
+
         if reply != QMessageBox.Yes:
             return
-        
+
         # 开始导入
         self.import_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        
+
         self.import_thread = FileImportThread(
-            self.connector, table_name, selected_columns, import_data, import_mode
+            self.connector, table_name, selected_columns, import_data, import_mode, self.tr
         )
         self.import_thread.progress.connect(self.on_import_progress)
         self.import_thread.finished.connect(self.on_import_finished)
         self.import_thread.start()
-    
+
     def on_import_progress(self, percent, message):
         """导入进度"""
         self.progress_bar.setValue(percent)
         self.statusBar().showMessage(message) if hasattr(self, 'statusBar') else None
-    
+
     def on_import_finished(self, success, message, count):
         """导入完成"""
         self.progress_bar.setVisible(False)
         self.import_btn.setEnabled(True)
-        
+
         if success:
-            QMessageBox.information(self, "成功", message)
+            QMessageBox.information(self, self.tr('file_import_success_title'), message)
             self.accept()
         else:
-            QMessageBox.critical(self, "失败", message)
+            QMessageBox.critical(self, self.tr('file_import_error_title'), message)
