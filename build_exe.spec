@@ -139,5 +139,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='icon.png',  # 数据库图标
+    icon='icon.ico',  # 数据库图标
 )

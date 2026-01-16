@@ -23,10 +23,10 @@ class AISQLGenerator:
         self.api_key = api_key
         self.model = model
 
-    def generate_sql(self, 
-                     prompt: str, 
+    def generate_sql(self,
+                     prompt: str,
                      schema_info: Dict[str, List[str]] = None,
-                     database_type: str = "MySQL") -> tuple[bool, str]:
+                     database_type: str = "MySQL"):
         """
         根据自然语言提示生成 SQL
 
@@ -134,33 +134,44 @@ SELECT * FROM table_name WHERE condition;
 
         return sql
 
-    def test_connection(self) -> tuple[bool, str]:
+    def test_connection(self):
         """测试 AI API 连接"""
         try:
             headers = {
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}"
             }
-            
+
             data = {
                 "model": self.model,
                 "messages": [
-                    {"role": "user", "content": "测试连接"}
+                    {"role": "user", "content": "test"}
                 ],
                 "max_tokens": 10
             }
-            
+
             response = requests.post(
                 self.api_url,
                 headers=headers,
                 json=data,
                 timeout=10
             )
-            
+
             if response.status_code == 200:
-                return True, "API 连接成功"
+                return True, "API connection successful"
             else:
-                return False, f"API 连接失败: {response.status_code}"
-                
+                error_msg = f"API error: {response.status_code}"
+                try:
+                    error_detail = response.json()
+                    if 'error' in error_detail:
+                        error_msg = f"API error: {error_detail['error']}"
+                except:
+                    pass
+                return False, error_msg
+
+        except requests.exceptions.Timeout:
+            return False, "Connection timeout"
+        except requests.exceptions.ConnectionError as e:
+            return False, f"Connection error: {str(e)}"
         except Exception as e:
-            return False, f"连接测试失败: {str(e)}"
+            return False, f"Test failed: {str(e)}"

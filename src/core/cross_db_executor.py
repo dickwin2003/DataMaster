@@ -4,6 +4,12 @@
 """
 import re
 from typing import Dict, List, Tuple, Optional, Any
+import sys
+from pathlib import Path
+
+# Import language manager for translations
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from i18n.language_manager import language_manager
 
 
 class CrossDBSQLExecutor:
@@ -644,7 +650,11 @@ class CrossDBSQLExecutor:
                         tables.append(f"{db}.{table}")
                     else:
                         tables.append(table)
-            status = "✓ 已连接" if conn_name in self.active_connectors else "✗ 未连接"
+            # Use translation for connection status
+            if conn_name in self.active_connectors:
+                status = language_manager.translate('status_connected_simple')
+            else:
+                status = language_manager.translate('status_not_connected').replace('⚠ ', '✗ ')
             info_parts.append(f"  • {conn_name}: {', '.join(tables)} ({status})")
         
         return '\n'.join(info_parts)

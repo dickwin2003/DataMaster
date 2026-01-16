@@ -213,9 +213,56 @@ TRANSLATIONS = {
         'msg_export_schema_saved_to': '数据库结构已成功导出到:\n{0}',
         'msg_confirm_export_schema_data': "确定要导出数据库 '{0}' 的结构和数据吗？\n\n注意：如果数据库包含大量数据，这可能需要较长时间。",
         'about_title': '关于 DataMaster',
+        'about_text': """
+        <h2>DataMaster - 专业 SQL 编辑器</h2>
+        <p><b>版本:</b> 1.0.0</p>
+        <p><b>功能特点:</b></p>
+        <ul>
+            <li>✅ 支持 MySQL、StarRocks、SQLite、DuckDB</li>
+            <li>✅ 跨库查询和数据传输</li>
+            <li>✅ SQL 语法高亮和行号显示</li>
+            <li>✅ 常用 SQL 片段管理</li>
+            <li>✅ 查询历史和任务保存</li>
+            <li>✅ AI 辅助 SQL 生成</li>
+            <li>✅ 多结果集展示和导出</li>
+        </ul>
+        <p><b>快捷键:</b></p>
+        <ul>
+            <li>F5 - 执行查询</li>
+            <li>Ctrl+N - 新建连接</li>
+            <li>Ctrl+S - 保存任务</li>
+            <li>Ctrl+Q - 退出</li>
+        </ul>
+        """,
         'msg_cross_db_need_two_active': '跨库传输需要同时连接至少 2 个数据库。\n\n请先连接源数据库和目标数据库，然后再使用此功能。\n\n提示：双击左侧的连接名称即可连接数据库，可以同时连接多个数据库。',
         'dialog_ai_not_configured_title': 'AI 未配置',
         'msg_ai_not_configured_prompt': 'AI 功能尚未配置，是否现在配置？',
+
+        # AI 配置对话框
+        'ai_config_title': 'AI 配置',
+        'ai_config_info': '配置 AI 模型以启用智能 SQL 生成功能',
+        'ai_config_provider': '供应商:',
+        'ai_config_api_url': 'API URL:',
+        'ai_config_api_key': 'API Key:',
+        'ai_config_model': '模型:',
+        'ai_config_provider_custom': '自定义',
+        'ai_config_test_connection': '测试连接',
+        'ai_config_url_placeholder': '例如: https://api.openai.com/v1/chat/completions',
+        'ai_config_key_placeholder': '输入您的 API Key',
+        'ai_config_warning_fill_fields': '请填写 API URL 和 API Key',
+        'ai_config_success': '成功',
+        'ai_config_failed': '失败',
+        'ai_config_error': '错误',
+        'ai_config_test_failed': '测试失败: {0}',
+        'ai_config_test_success_msg': '{0}\n\n连接成功！',
+
+        # 连接状态消息
+        'status_connected_to_db': '✓ 已连接: {0} @ {1}:{2}',
+        'status_connected_to': '✓ 已连接: {0}',
+        'status_connected_db_type': '✓ 已连接: {0} - {1}',
+        'status_connected_multiple': '✓ 已连接 {0} 个数据库: {1}',
+        'status_connected_simple': '✓ 已连接',
+        'status_connected_memory_db': '已连接到内存数据库并加载文件: {0}',
 
         # 常用片段
         'snippets_manage_title': '管理常用片段',
@@ -674,9 +721,56 @@ TRANSLATIONS = {
         'msg_export_schema_saved_to': 'Database schema exported to:\n{0}',
         'msg_confirm_export_schema_data': "Export schema and data for database '{0}'?\n\nNote: This may take a while for large databases.",
         'about_title': 'About DataMaster',
+        'about_text': """
+        <h2>DataMaster - Professional SQL Editor</h2>
+        <p><b>Version:</b> 1.0.0</p>
+        <p><b>Features:</b></p>
+        <ul>
+            <li>✅ Supports MySQL, StarRocks, SQLite, DuckDB</li>
+            <li>✅ Cross-database query and data transfer</li>
+            <li>✅ SQL syntax highlighting and line numbers</li>
+            <li>✅ Common SQL snippet management</li>
+            <li>✅ Query history and task saving</li>
+            <li>✅ AI-assisted SQL generation</li>
+            <li>✅ Multi-result set display and export</li>
+        </ul>
+        <p><b>Shortcuts:</b></p>
+        <ul>
+            <li>F5 - Execute query</li>
+            <li>Ctrl+N - New connection</li>
+            <li>Ctrl+S - Save task</li>
+            <li>Ctrl+Q - Exit</li>
+        </ul>
+        """,
         'msg_cross_db_need_two_active': 'Cross-database transfer requires at least 2 active connections.\n\nConnect both source and target databases first.\n\nTip: Double-click a connection on the left to connect; multiple connections are supported.',
         'dialog_ai_not_configured_title': 'AI Not Configured',
         'msg_ai_not_configured_prompt': 'AI is not configured yet. Configure it now?',
+
+        # AI Config Dialog
+        'ai_config_title': 'AI Configuration',
+        'ai_config_info': 'Configure AI model to enable intelligent SQL generation',
+        'ai_config_provider': 'Provider:',
+        'ai_config_api_url': 'API URL:',
+        'ai_config_api_key': 'API Key:',
+        'ai_config_model': 'Model:',
+        'ai_config_provider_custom': 'Custom',
+        'ai_config_test_connection': 'Test Connection',
+        'ai_config_url_placeholder': 'e.g.: https://api.openai.com/v1/chat/completions',
+        'ai_config_key_placeholder': 'Enter your API Key',
+        'ai_config_warning_fill_fields': 'Please fill in API URL and API Key',
+        'ai_config_success': 'Success',
+        'ai_config_failed': 'Failed',
+        'ai_config_error': 'Error',
+        'ai_config_test_failed': 'Test failed: {0}',
+        'ai_config_test_success_msg': '{0}\n\nConnection successful!',
+
+        # Connection Status Messages
+        'status_connected_to_db': '✓ Connected: {0} @ {1}:{2}',
+        'status_connected_to': '✓ Connected: {0}',
+        'status_connected_db_type': '✓ Connected: {0} - {1}',
+        'status_connected_multiple': '✓ Connected {0} databases: {1}',
+        'status_connected_simple': '✓ Connected',
+        'status_connected_memory_db': 'Connected to in-memory database and loaded file: {0}',
 
         # Snippets
         'snippets_manage_title': 'Manage Snippets',
@@ -1135,9 +1229,56 @@ TRANSLATIONS = {
         'msg_export_schema_saved_to': 'スキーマを次へエクスポートしました:\n{0}',
         'msg_confirm_export_schema_data': "データベース '{0}' のスキーマとデータをエクスポートしますか？\n\n注意：データ量が多い場合は時間がかかることがあります。",
         'about_title': 'DataMaster について',
+        'about_text': """
+        <h2>DataMaster - プロフェッショナル SQL エディタ</h2>
+        <p><b>バージョン:</b> 1.0.0</p>
+        <p><b>機能:</b></p>
+        <ul>
+            <li>✅ MySQL、StarRocks、SQLite、DuckDB をサポート</li>
+            <li>✅ クロスデータベースクエリとデータ転送</li>
+            <li>✅ SQL 構文ハイライトと行番号表示</li>
+            <li>✅ よく使う SQL スニペット管理</li>
+            <li>✅ クエリ履歴とタスク保存</li>
+            <li>✅ AI による SQL 生成支援</li>
+            <li>✅ 複数結果セットの表示とエクスポート</li>
+        </ul>
+        <p><b>ショートカット:</b></p>
+        <ul>
+            <li>F5 - クエリ実行</li>
+            <li>Ctrl+N - 新規接続</li>
+            <li>Ctrl+S - タスク保存</li>
+            <li>Ctrl+Q - 終了</li>
+        </ul>
+        """,
         'msg_cross_db_need_two_active': '跨庫転送には少なくとも2つの接続を同時に接続する必要があります。\n\nソースとターゲットのDBに接続してから実行してください。\n\nヒント：左側の接続名をダブルクリックで接続できます（複数接続対応）。',
         'dialog_ai_not_configured_title': 'AI 未設定',
         'msg_ai_not_configured_prompt': 'AI 機能が未設定です。今設定しますか？',
+
+        # AI 設定ダイアログ
+        'ai_config_title': 'AI 設定',
+        'ai_config_info': 'AI モデルを設定してインテリジェントな SQL 生成機能を有効にします',
+        'ai_config_provider': 'プロバイダ:',
+        'ai_config_api_url': 'API URL:',
+        'ai_config_api_key': 'API キー:',
+        'ai_config_model': 'モデル:',
+        'ai_config_provider_custom': 'カスタム',
+        'ai_config_test_connection': '接続テスト',
+        'ai_config_url_placeholder': '例: https://api.openai.com/v1/chat/completions',
+        'ai_config_key_placeholder': 'API キーを入力してください',
+        'ai_config_warning_fill_fields': 'API URL と API キーを入力してください',
+        'ai_config_success': '成功',
+        'ai_config_failed': '失敗',
+        'ai_config_error': 'エラー',
+        'ai_config_test_failed': 'テスト失敗: {0}',
+        'ai_config_test_success_msg': '{0}\n\n接続成功！',
+
+        # 接続状態メッセージ
+        'status_connected_to_db': '✓ 接続済み: {0} @ {1}:{2}',
+        'status_connected_to': '✓ 接続済み: {0}',
+        'status_connected_db_type': '✓ 接続済み: {0} - {1}',
+        'status_connected_multiple': '✓ {0} 個のデータベースに接続: {1}',
+        'status_connected_simple': '✓ 接続済み',
+        'status_connected_memory_db': 'メモリデータベースに接続してファイルを読み込みました: {0}',
 
         # スニペット
         'snippets_manage_title': 'スニペット管理',

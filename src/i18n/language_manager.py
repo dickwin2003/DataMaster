@@ -75,3 +75,11 @@ class LanguageManager:
             ('en_US', self.tr('language_english')),
             ('ja_JP', self.tr('language_japanese'))
         ]
+
+    def translate(self, key, *args):
+        """翻译方法（别名，用于简化调用）"""
+        return self.tr(key, *args)
+
+
+# 创建全局实例
+language_manager = LanguageManager()

@@ -4,6 +4,7 @@
 右侧：SQL 编辑器 + 多结果集展示
 """
 import sys
+import os
 from pathlib import Path
 from datetime import datetime
 from PyQt5.QtWidgets import (
@@ -38,6 +39,21 @@ class NumericTableWidgetItem(QTableWidgetItem):
         if self.numeric_value is not None and other.numeric_value is not None:
             return self.numeric_value < other.numeric_value
         return super().__lt__(other)
+
+# ==================== 资源路径辅助函数 ====================
+def get_resource_path(relative_path):
+    """获取资源文件的绝对路径
+    开发环境:使用项目根目录
+    打包环境:使用PyInstaller临时目录
+    """
+    if getattr(sys, 'frozen', False):
+        # 打包后的环境 (PyInstaller)
+        base_path = sys._MEIPASS
+    else:
+        # 开发环境
+        base_path = Path(__file__).parent.parent.parent
+    
+    return os.path.join(base_path, relative_path)
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.db_connector import MySQLConnector
@@ -1756,6 +1772,16 @@ class MainWindow(QMainWindow):
         self.icon_column = create_column_icon("#9C27B0")
         # 连接 - 深灰
         self.icon_connection = create_connection_icon("#505050")
+        
+        # 设置窗口图标
+        try:
+            icon_path = get_resource_path('icon.ico')
+            if os.path.exists(icon_path):
+                self.setWindowIcon(QIcon(icon_path))
+        except Exception as e:
+            # 图标加载失败时使用默认图标,不中断程序
+            print(f"Warning: Failed to load window icon: {e}")
+
 
     def init_ui(self):
         self.setWindowTitle(self.tr('app_title'))
@@ -2559,7 +2585,7 @@ class MainWindow(QMainWindow):
                         config = self.connections.get(connection_name, {})
                         host = config.get('host', '')
                         port = config.get('port', '')
-                        current_query_tab.update_connection_status(f"✓ 已连接: {db_name} @ {host}:{port}")
+                        current_query_tab.update_connection_status(self.tr('status_connected_to_db', db_name, host, port))
 
     def on_tree_item_expanded(self, item):
         """树节点展开事件 - 展开时加载下一级元素"""
@@ -2691,7 +2717,7 @@ class MainWindow(QMainWindow):
                             success = False
                             message = msg_load
                         else:
-                            message = f"已连接到内存数据库并加载文件: {file_name}"
+                            message = self.tr('status_connected_memory_db', file_name)
                 else:
                     connector = DuckDBConnector(database_path)
                     success, message = connector.connect()
@@ -2726,18 +2752,18 @@ class MainWindow(QMainWindow):
                 
                 # 根据数据库类型显示不同的连接信息
                 if db_type in ['MySQL', 'StarRocks']:
-                    status_text = f"✓ 已连接: {config['database']} @ {config['host']}:{config['port']}"
-                    msg_text = f"已成功连接到 {db_type} 数据库: {config['database']}"
+                    status_text = self.tr('status_connected_to_db', config['database'], config['host'], config['port'])
+                    msg_text = self.tr('msg_connection_success', db_type, config['database'])
                 else:
-                    status_text = f"✓ 已连接: {db_type} - {Path(config['database']).name}"
-                    msg_text = f"已成功连接到 {db_type} 数据库: {config['database']}"
-                
+                    status_text = self.tr('status_connected_db_type', db_type, Path(config['database']).name)
+                    msg_text = self.tr('msg_connection_success', db_type, config['database'])
+
                 # 显示所有活动连接
                 active_count = len(self.active_connectors)
                 if active_count > 1:
                     # 显示所有活动连接的名称
                     conn_names = ', '.join(self.active_connectors.keys())
-                    status_text = f"✓ 已连接 {active_count} 个数据库: {conn_names}"
+                    status_text = self.tr('status_connected_multiple', active_count, conn_names)
                 
                 self.connection_status.setText(status_text)
                 self.connection_status.setStyleSheet(
@@ -3256,9 +3282,9 @@ class MainWindow(QMainWindow):
 
             config = self.connections.get(connection_name, {})
             if db_type in ['MySQL', 'StarRocks']:
-                status_text = f"✓ 已连接: {db_name} @ {config.get('host', '')}:{config.get('port', '')}"
+                status_text = self.tr('status_connected_to_db', db_name, config.get('host', ''), config.get('port', ''))
             else:
-                status_text = f"✓ 已连接: {connection_name}"
+                status_text = self.tr('status_connected_to', connection_name)
             if hasattr(self, 'connection_status') and self.connection_status:
                 self.connection_status.setText(status_text)
             current_query_tab = self.get_current_query_tab()
@@ -3798,28 +3824,7 @@ GROUP BY TABLE_SCHEMA;
     
     def show_about(self):
         """显示关于对话框"""
-        about_text = """
-        <h2>DataMaster - 专业 SQL 编辑器</h2>
-        <p><b>版本:</b> 1.0.0</p>
-        <p><b>功能特点:</b></p>
-        <ul>
-            <li>✅ 支持 MySQL、StarRocks、SQLite、DuckDB</li>
-            <li>✅ 跨库查询和数据传输</li>
-            <li>✅ SQL 语法高亮和行号显示</li>
-            <li>✅ 常用 SQL 片段管理</li>
-            <li>✅ 查询历史和任务保存</li>
-            <li>✅ AI 辅助 SQL 生成</li>
-            <li>✅ 多结果集展示和导出</li>
-        </ul>
-        <p><b>快捷键:</b></p>
-        <ul>
-            <li>F5 - 执行查询</li>
-            <li>Ctrl+N - 新建连接</li>
-            <li>Ctrl+S - 保存任务</li>
-            <li>Ctrl+Q - 退出</li>
-        </ul>
-        """
-        QMessageBox.about(self, self.tr('about_title'), about_text)
+        QMessageBox.about(self, self.tr('about_title'), self.tr('about_text'))
     
     def open_ai_config(self):
         """打开 AI 配置对话框"""
@@ -4534,7 +4539,7 @@ GROUP BY TABLE_SCHEMA;
             if conn_name:
                 query_tab.update_connection_status(self._build_connection_status_text(conn_name))
             else:
-                query_tab.update_connection_status("✓ 已连接")
+                query_tab.update_connection_status(self.tr('status_connected_simple'))
         
         index = self.query_tabs.addTab(query_tab, tab_name)
         self.query_tabs.setCurrentIndex(index)
@@ -4684,15 +4689,15 @@ GROUP BY TABLE_SCHEMA;
             host = config.get('host', '')
             port = config.get('port', '')
             if db_name:
-                return f"✓ 已连接: {db_name} @ {host}:{port}"
-            return f"✓ 已连接: {host}:{port}"
+                return self.tr('status_connected_to_db', db_name, host, port)
+            return self.tr('status_connected_to', f"{host}:{port}")
 
         database = config.get('database', '')
         if db_type and database:
-            return f"✓ 已连接: {db_type} - {Path(database).name}"
+            return self.tr('status_connected_db_type', db_type, Path(database).name)
         if db_type:
-            return f"✓ 已连接: {db_type}"
-        return "✓ 已连接"
+            return self.tr('status_connected_to', db_type)
+        return self.tr('status_connected_simple')
 
     def _sync_connection_status_ui(self, connection_name: str):
         if hasattr(self, 'connection_status') and self.connection_status:
@@ -4975,6 +4980,14 @@ def main():
     """主函数"""
     app = QApplication(sys.argv)
     app.setStyle('Fusion')
+    
+    # 设置应用程序图标
+    try:
+        icon_path = get_resource_path('icon.ico')
+        if os.path.exists(icon_path):
+            app.setWindowIcon(QIcon(icon_path))
+    except Exception:
+        pass  # 静默失败,使用默认图标
     
     # 应用 SQLiteStudio 风格主题
     app.setStyleSheet("""
