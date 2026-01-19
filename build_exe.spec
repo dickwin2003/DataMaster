@@ -59,6 +59,7 @@ a = Analysis(
     datas=[
         # 包含 i18n 翻译文件
         ('src/i18n', 'src/i18n'),
+        ('icon.ico', '.'),
         # 包含运行时钩子
         ('pyi_rth_duckdb.py', '.'),
     ],

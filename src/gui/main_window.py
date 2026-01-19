@@ -1914,11 +1914,9 @@ class MainWindow(QMainWindow):
             }
         """)
         
-        # 设置窗口图标
-        icon_path = Path(__file__).parent.parent.parent / "resources" / "icon.svg"
-        if icon_path.exists():
-            from PyQt5.QtGui import QIcon
-            self.setWindowIcon(QIcon(str(icon_path)))
+        icon_path = get_resource_path('icon.ico')
+        if os.path.exists(icon_path):
+            self.setWindowIcon(QIcon(icon_path))
 
         # 创建菜单栏
         self.create_menu_bar()
