@@ -37,7 +37,8 @@ class DBConnector:
                 'user': self.config.get('user'),
                 'password': self.config.get('password'),
                 'charset': self.config.get('charset', 'utf8mb4'),
-                'cursorclass': pymysql.cursors.Cursor
+                'cursorclass': pymysql.cursors.Cursor,
+                'autocommit': True  # 启用自动提交，避免事务隔离级别导致的数据不一致问题
             }
 
             # 只有在指定了数据库时才添加 database 参数

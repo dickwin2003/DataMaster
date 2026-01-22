@@ -16,14 +16,12 @@ from PyQt5.QtGui import QFont
 
 class I18nMixin:
     """国际化混入类"""
-    @property
-    def tr(self):
-        """获取翻译方法"""
-        if hasattr(self, 'language_manager'):
-            return self.language_manager.get_text
-        def fallback(key, *args):
-            return key.format(*args) if args else key
-        return fallback
+    def _tr(self, key, *args):
+        """获取翻译文本（使用 _tr 避免与 PyQt5 的 tr 冲突）"""
+        if hasattr(self, 'language_manager') and self.language_manager:
+            return self.language_manager.tr(key, *args)
+        # 回退：直接使用格式化
+        return key.format(*args) if args else key
 
 
 class FileImportThread(QThread):
@@ -63,7 +61,7 @@ class FileImportThread(QThread):
             # 根据导入模式处理
             if self.import_mode == "create":
                 # 创建新表
-                self.progress.emit(10, self.tr('file_import_creating_table'))
+                self.progress.emit(10, self._tr('file_import_creating_table'))
 
                 column_defs = []
                 for col in self.columns:
@@ -73,23 +71,23 @@ class FileImportThread(QThread):
                 success, message = executor.execute(create_sql)
 
                 if not success:
-                    self.finished.emit(False, self.tr('file_import_create_table_failed', message), 0)
+                    self.finished.emit(False, self._tr('file_import_create_table_failed', message), 0)
                     return
 
             elif self.import_mode == "replace":
                 # 清空现有表
-                self.progress.emit(10, self.tr('file_import_emptying_table'))
+                self.progress.emit(10, self._tr('file_import_emptying_table'))
                 delete_sql = f"DELETE FROM {quote}{self.table_name}{quote}"
                 success, message = executor.execute(delete_sql)
 
                 if not success:
-                    self.finished.emit(False, self.tr('file_import_empty_failed', message), 0)
+                    self.finished.emit(False, self._tr('file_import_empty_failed', message), 0)
                     return
 
             # append 模式不需要额外操作，直接插入数据
 
             # 插入数据
-            self.progress.emit(30, self.tr('file_import_inserting_data', len(self.data)))
+            self.progress.emit(30, self._tr('file_import_inserting_data', len(self.data)))
 
             batch_size = 1000
             total_inserted = 0
@@ -138,13 +136,13 @@ class FileImportThread(QThread):
                     print(traceback.format_exc())
 
                 progress_pct = 30 + int((i + len(batch)) / len(self.data) * 60)
-                self.progress.emit(progress_pct, self.tr('file_import_inserted_n_of_m', total_inserted, len(self.data)))
+                self.progress.emit(progress_pct, self._tr('file_import_inserted_n_of_m', total_inserted, len(self.data)))
 
-            self.progress.emit(100, self.tr('file_import_complete'))
-            self.finished.emit(True, self.tr('file_import_success', total_inserted), total_inserted)
+            self.progress.emit(100, self._tr('file_import_complete'))
+            self.finished.emit(True, self._tr('file_import_success', total_inserted), total_inserted)
 
         except Exception as e:
-            self.finished.emit(False, self.tr('file_import_failed', str(e)), 0)
+            self.finished.emit(False, self._tr('file_import_failed', str(e)), 0)
 
 
 class FileImportDialog(QDialog, I18nMixin):
@@ -161,21 +159,21 @@ class FileImportDialog(QDialog, I18nMixin):
         self.init_ui()
     
     def init_ui(self):
-        self.setWindowTitle(self.tr('file_import_title'))
+        self.setWindowTitle(self._tr('file_import_title'))
         self.resize(900, 700)
 
         layout = QVBoxLayout()
 
         # 文件选择区域
-        file_group = QGroupBox("1. " + self.tr('file_import_select_file'))
+        file_group = QGroupBox("1. " + self._tr('file_import_select_file'))
         file_layout = QHBoxLayout()
 
         self.file_path_input = QLineEdit()
         self.file_path_input.setReadOnly(True)
-        self.file_path_input.setPlaceholderText(self.tr('file_import_support_types'))
+        self.file_path_input.setPlaceholderText(self._tr('file_import_support_types'))
         file_layout.addWidget(self.file_path_input)
 
-        browse_btn = QPushButton("📁 " + self.tr('browse'))
+        browse_btn = QPushButton("📁 " + self._tr('browse'))
         browse_btn.clicked.connect(self.browse_file)
         file_layout.addWidget(browse_btn)
 
@@ -189,16 +187,16 @@ class FileImportDialog(QDialog, I18nMixin):
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
 
-        fields_group = QGroupBox("2. " + self.tr('file_import_column_name'))
+        fields_group = QGroupBox("2. " + self._tr('file_import_column_name'))
         fields_layout = QVBoxLayout()
 
         # 全选/取消全选
         select_layout = QHBoxLayout()
-        select_all_btn = QPushButton(self.tr('select_all'))
+        select_all_btn = QPushButton(self._tr('select_all'))
         select_all_btn.clicked.connect(self.select_all_fields)
         select_layout.addWidget(select_all_btn)
 
-        deselect_all_btn = QPushButton(self.tr('cancel_select_all'))
+        deselect_all_btn = QPushButton(self._tr('cancel_select_all'))
         deselect_all_btn.clicked.connect(self.deselect_all_fields)
         select_layout.addWidget(deselect_all_btn)
         select_layout.addStretch()
@@ -217,7 +215,7 @@ class FileImportDialog(QDialog, I18nMixin):
         right_panel = QWidget()
         right_layout = QVBoxLayout(right_panel)
 
-        preview_group = QGroupBox("3. " + self.tr('file_import_preview'))
+        preview_group = QGroupBox("3. " + self._tr('file_import_preview'))
         preview_layout = QVBoxLayout()
 
         self.preview_table = QTableWidget()
@@ -234,12 +232,12 @@ class FileImportDialog(QDialog, I18nMixin):
         layout.addWidget(splitter)
 
         # 导入设置
-        import_group = QGroupBox("4. " + self.tr('menu_import_file'))
+        import_group = QGroupBox("4. " + self._tr('menu_import_file'))
         import_layout = QVBoxLayout()
 
         # 数据库选择（仅 MySQL/StarRocks 显示）
         db_select_layout = QHBoxLayout()
-        db_select_layout.addWidget(QLabel(self.tr('databases_list')))
+        db_select_layout.addWidget(QLabel(self._tr('databases_list')))
 
         self.database_combo = QComboBox()
         self.database_combo.currentTextChanged.connect(self.on_database_changed)
@@ -252,10 +250,10 @@ class FileImportDialog(QDialog, I18nMixin):
 
         # 表选择方式
         table_mode_layout = QHBoxLayout()
-        table_mode_layout.addWidget(QLabel(self.tr('file_import_import_mode')))
+        table_mode_layout.addWidget(QLabel(self._tr('file_import_import_mode')))
 
         self.table_mode_combo = QComboBox()
-        self.table_mode_combo.addItem(self.tr('file_import_mode_create'))
+        self.table_mode_combo.addItem(self._tr('file_import_mode_create'))
         self.table_mode_combo.addItem("导入到现有表")
         self.table_mode_combo.currentTextChanged.connect(self.on_table_mode_changed)
         table_mode_layout.addWidget(self.table_mode_combo)
@@ -264,11 +262,11 @@ class FileImportDialog(QDialog, I18nMixin):
 
         # 表名输入/选择
         table_select_layout = QHBoxLayout()
-        table_select_layout.addWidget(QLabel(self.tr('file_import_table_name')))
+        table_select_layout.addWidget(QLabel(self._tr('file_import_table_name')))
 
         # 新建表名输入框
         self.table_name_input = QLineEdit()
-        self.table_name_input.setPlaceholderText(self.tr('enter_table_name'))
+        self.table_name_input.setPlaceholderText(self._tr('enter_table_name'))
         table_select_layout.addWidget(self.table_name_input)
 
         # 现有表选择下拉框
@@ -281,11 +279,11 @@ class FileImportDialog(QDialog, I18nMixin):
 
         # 导入模式（仅在选择现有表时显示）
         import_mode_layout = QHBoxLayout()
-        import_mode_layout.addWidget(QLabel(self.tr('file_import_import_mode')))
+        import_mode_layout.addWidget(QLabel(self._tr('file_import_import_mode')))
 
         self.import_mode_combo = QComboBox()
-        self.import_mode_combo.addItem(self.tr('file_import_mode_append'), "append")
-        self.import_mode_combo.addItem(self.tr('file_import_mode_replace'), "replace")
+        self.import_mode_combo.addItem(self._tr('file_import_mode_append'), "append")
+        self.import_mode_combo.addItem(self._tr('file_import_mode_replace'), "replace")
         self.import_mode_combo.setVisible(False)
         import_mode_layout.addWidget(self.import_mode_combo)
         import_mode_layout.addStretch()
@@ -305,7 +303,7 @@ class FileImportDialog(QDialog, I18nMixin):
         # 按钮
         button_layout = QHBoxLayout()
 
-        self.import_btn = QPushButton("🚀 " + self.tr('file_import_import_btn'))
+        self.import_btn = QPushButton("🚀 " + self._tr('file_import_import_btn'))
         self.import_btn.clicked.connect(self.start_import)
         self.import_btn.setEnabled(False)
         self.import_btn.setStyleSheet(
@@ -350,7 +348,7 @@ class FileImportDialog(QDialog, I18nMixin):
                 self.file_type = 'parquet'
                 self.parse_parquet()
             else:
-                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_unsupported_format'))
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_unsupported_format'))
     
     def parse_csv(self):
         """解析 CSV 文件"""
@@ -361,7 +359,7 @@ class FileImportDialog(QDialog, I18nMixin):
                 self.parsed_data = list(reader)
             
             if not self.parsed_data:
-                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_csv_empty'))
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_csv_empty'))
                 return
             
             # 自动设置表名
@@ -379,14 +377,14 @@ class FileImportDialog(QDialog, I18nMixin):
             
             # 显示成功消息
             QMessageBox.information(
-                self, self.tr('dialog_success'),
-                self.tr('file_import_success_parse_csv', len(self.all_columns), len(self.parsed_data))
+                self, self._tr('dialog_success'),
+                self._tr('file_import_success_parse_csv', len(self.all_columns), len(self.parsed_data))
             )
             
         except Exception as e:
             import traceback
             error_detail = traceback.format_exc()
-            QMessageBox.critical(self, self.tr('dialog_error'), self.tr('file_import_failed_parse_csv', str(e), error_detail))
+            QMessageBox.critical(self, self._tr('dialog_error'), self._tr('file_import_failed_parse_csv', str(e), error_detail))
     
     def parse_json(self):
         """解析 JSON 文件"""
@@ -818,7 +816,7 @@ class FileImportDialog(QDialog, I18nMixin):
     def start_import(self):
         """开始导入"""
         if not self.connector or not self.connector.is_connected():
-            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_not_connected'))
+            QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_warning_not_connected'))
             return
         
         # 确保使用正确的数据库
@@ -831,26 +829,26 @@ class FileImportDialog(QDialog, I18nMixin):
                     cursor.execute(f"USE `{selected_db}`")
                     cursor.close()
                 except Exception as e:
-                    QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_switch_db_failed', str(e)))
+                    QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_warning_switch_db_failed', str(e)))
                     return
 
         # 获取表名
-        if self.table_mode_combo.currentText() == self.tr('file_import_mode_create'):
+        if self.table_mode_combo.currentText() == self._tr('file_import_mode_create'):
             table_name = self.table_name_input.text().strip()
             if not table_name:
-                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_enter_table_name'))
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_warning_enter_table_name'))
                 return
             import_mode = "create"
         else:  # 导入到现有表
             if self.existing_table_combo.currentIndex() == 0:
-                QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_select_table'))
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_warning_select_table'))
                 return
             table_name = self.existing_table_combo.currentText()
             import_mode = self.import_mode_combo.currentData()
 
         selected_columns = self.get_selected_columns()
         if not selected_columns:
-            QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('file_import_warning_select_at_least_one'))
+            QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_warning_select_at_least_one'))
             return
 
         # 准备数据
@@ -861,8 +859,8 @@ class FileImportDialog(QDialog, I18nMixin):
 
         # 确认导入
         reply = QMessageBox.question(
-            self, self.tr('file_import_confirm_import'),
-            self.tr('file_import_confirm_import_msg', len(import_data), table_name),
+            self, self._tr('file_import_confirm_import'),
+            self._tr('file_import_confirm_import_msg', len(import_data), table_name),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -892,7 +890,7 @@ class FileImportDialog(QDialog, I18nMixin):
         self.import_btn.setEnabled(True)
 
         if success:
-            QMessageBox.information(self, self.tr('file_import_success_title'), message)
+            QMessageBox.information(self, self._tr('file_import_success_title'), message)
             self.accept()
         else:
-            QMessageBox.critical(self, self.tr('file_import_error_title'), message)
+            QMessageBox.critical(self, self._tr('file_import_error_title'), message)

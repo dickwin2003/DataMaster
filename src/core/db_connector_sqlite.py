@@ -22,7 +22,8 @@ class SQLiteConnector:
     def connect(self):
         """建立数据库连接"""
         try:
-            self._connection = sqlite3.connect(self.database_path)
+            # 启用线程安全模式，允许在不同线程中使用连接
+            self._connection = sqlite3.connect(self.database_path, check_same_thread=False)
             return True, "连接成功"
         except Exception as e:
             return False, f"连接失败: {str(e)}"

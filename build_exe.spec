@@ -46,7 +46,6 @@ excludes = [
     # 文档工具
     'sphinx', 'docutils',
     # 其他不需要的
-    'pytz', 'tzdata',
     'numba',
     'llvmlite',
     'zmq',
@@ -60,8 +59,6 @@ a = Analysis(
         # 包含 i18n 翻译文件
         ('src/i18n', 'src/i18n'),
         ('icon.ico', '.'),
-        # 包含运行时钩子
-        ('pyi_rth_duckdb.py', '.'),
     ],
     hiddenimports=[
         # PyQt5 相关
@@ -80,6 +77,12 @@ a = Analysis(
         'requests',
         'pandas',
         'openpyxl',
+        'openpyxl.cell',
+        'openpyxl.workbook',
+        'openpyxl.worksheet',
+        'openpyxl.worksheet._read_only',
+        'openpyxl.styles',
+        'openpyxl.utils',
         'dateutil',
         'dateutil.parser',
         # 项目模块
@@ -110,7 +113,7 @@ a = Analysis(
     ],
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=['pyi_rth_duckdb.py'],
+    runtime_hooks=['rthooks/pyi_rth_duckdb.py'],
     excludes=excludes,
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
@@ -134,7 +137,7 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=False,  # GUI 应用，不显示控制台窗口
+    console=True,  # 临时启用控制台以查看错误信息
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

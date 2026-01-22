@@ -1450,6 +1450,9 @@ class QueryWorker(QThread):
                     rows = executor.fetch_all()
                     row_count = len(rows) if rows else 0
 
+                    # 关闭游标，释放资源
+                    executor.reset()
+
                     sql_upper = sql.strip().upper()
                     is_dml = any(sql_upper.startswith(op) for op in ['INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'CREATE', 'DROP', 'ALTER', 'TRUNCATE'])
 

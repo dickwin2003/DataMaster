@@ -134,8 +134,9 @@ class DuckDBConnector:
                 table_name = 't_' + table_name
             
             # 转换为绝对路径并处理反斜杠
-            abs_path = str(Path(file_path).absolute()).replace('\\', '/')
-            
+            # DuckDB 在 Windows 上需要使用双反斜杠或正斜杠
+            abs_path = str(Path(file_path).absolute()).replace('\\', '\\\\')
+
             # 创建视图而不是表，这样可以像普通表一样使用
             query = f"CREATE OR REPLACE VIEW {table_name} AS SELECT * FROM read_csv_auto('{abs_path}')"
             self._connection.execute(query)
@@ -172,8 +173,9 @@ class DuckDBConnector:
                 table_name = 't_' + table_name
             
             # 转换为绝对路径并处理反斜杠
-            abs_path = str(Path(file_path).absolute()).replace('\\', '/')
-            
+            # DuckDB 在 Windows 上需要使用双反斜杠或正斜杠
+            abs_path = str(Path(file_path).absolute()).replace('\\', '\\\\')
+
             # 创建视图而不是表
             query = f"CREATE OR REPLACE VIEW {table_name} AS SELECT * FROM read_parquet('{abs_path}')"
             self._connection.execute(query)
