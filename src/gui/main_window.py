@@ -60,6 +60,9 @@ from core.db_connector import MySQLConnector
 from core.db_connector_starrocks import StarRocksConnector
 from core.db_connector_sqlite import SQLiteConnector
 from core.db_connector_duckdb import DuckDBConnector
+from core.db_connector_postgres import PostgreSQLConnector
+from core.db_connector_sqlserver import SQLServerConnector
+from core.db_connector_oracle import OracleConnector
 from core.sql_executor import SQLExecutor
 from core.insert_generator import InsertSQLGenerator, ReplaceSQLGenerator
 from core.file_exporter import FileExporter
@@ -201,7 +204,7 @@ class ConnectionDialog(QDialog):
 
         # 数据库类型
         self.db_type_combo = QComboBox()
-        self.db_type_combo.addItems(["MySQL", "StarRocks", "SQLite", "DuckDB"])
+        self.db_type_combo.addItems(["MySQL", "StarRocks", "PostgreSQL", "SQL Server", "Oracle", "SQLite", "DuckDB"])
         current_type = self.connection_data.get('db_type', 'MySQL')
         self.db_type_combo.setCurrentText(current_type)
         self.db_type_combo.currentTextChanged.connect(self.on_db_type_changed)
@@ -257,7 +260,7 @@ class ConnectionDialog(QDialog):
 
     def on_db_type_changed(self, db_type: str):
         """数据库类型改变时更新表单"""
-        is_network_db = db_type in ["MySQL", "StarRocks"]
+        is_network_db = db_type in ["MySQL", "StarRocks", "PostgreSQL", "SQL Server", "Oracle"]
         is_file_db = db_type in ["SQLite", "DuckDB"]
         
         # 显示/隐藏网络数据库字段
@@ -292,6 +295,15 @@ class ConnectionDialog(QDialog):
         elif db_type == "StarRocks":
             if not self.connection_data.get('port'):
                 self.port_input.setText("9030")
+        elif db_type == "PostgreSQL":
+            if not self.connection_data.get('port'):
+                self.port_input.setText("5432")
+        elif db_type == "SQL Server":
+            if not self.connection_data.get('port'):
+                self.port_input.setText("1433")
+        elif db_type == "Oracle":
+            if not self.connection_data.get('port'):
+                self.port_input.setText("1521")
     
     def browse_file(self):
         """浏览文件"""
@@ -2672,7 +2684,7 @@ class MainWindow(QMainWindow):
             
             # 根据数据库类型建立新连接
             db_type = config.get('db_type', 'MySQL')
-            
+
             if db_type == 'MySQL':
                 connector = MySQLConnector(
                     config['host'],
@@ -2691,6 +2703,33 @@ class MainWindow(QMainWindow):
                     config.get('database', '')  # 允许为空
                 )
                 success, message = connector.connect()
+            elif db_type == 'PostgreSQL':
+                connector = PostgreSQLConnector(
+                    config['host'],
+                    config['port'],
+                    config['user'],
+                    config['password'],
+                    config.get('database', '')  # 允许为空
+                )
+                success, message = connector.connect()
+            elif db_type == 'SQL Server':
+                connector = SQLServerConnector(
+                    config['host'],
+                    config['port'],
+                    config['user'],
+                    config['password'],
+                    config.get('database', '')  # 允许为空
+                )
+                success, message = connector.connect()
+            elif db_type == 'Oracle':
+                connector = OracleConnector(
+                    config['host'],
+                    config['port'],
+                    config['user'],
+                    config['password'],
+                    config.get('database', '')  # service_name 或 SID
+                )
+                success, message = connector.connect()
             elif db_type == 'SQLite':
                 connector = SQLiteConnector(config['database'])
                 success, message = connector.connect()
@@ -2701,7 +2740,7 @@ class MainWindow(QMainWindow):
                     # 使用内存数据库避免文件锁定
                     connector = DuckDBConnector(':memory:')
                     success, message = connector.connect()
-                    
+
                     if success:
                         # 自动加载文件为视图
                         import os
@@ -2712,7 +2751,7 @@ class MainWindow(QMainWindow):
                             success_load, msg_load = connector.load_parquet(database_path, file_name)
                         else:
                             success_load, msg_load = False, "不支持的文件格式"
-                        
+
                         if not success_load:
                             QMessageBox.warning(self, self.tr('dialog_warning'), self.tr('msg_file_load_failed', msg_load))
                             success = False
@@ -2752,7 +2791,7 @@ class MainWindow(QMainWindow):
                 self.load_file_action.setEnabled(True)
                 
                 # 根据数据库类型显示不同的连接信息
-                if db_type in ['MySQL', 'StarRocks']:
+                if db_type in ['MySQL', 'StarRocks', 'PostgreSQL', 'SQL Server', 'Oracle']:
                     status_text = self.tr('status_connected_to_db', config['database'], config['host'], config['port'])
                     msg_text = self.tr('msg_connection_success', db_type, config['database'])
                 else:
@@ -2814,17 +2853,26 @@ class MainWindow(QMainWindow):
             # 检查是否指定了数据库
             config = self.connections.get(connection_name, {})
             database = config.get('database', '')
-            
-            # 如果没有指定数据库（MySQL/StarRocks），显示所有数据库列表
-            if not database and db_type in ['MySQL', 'StarRocks']:
-                self.load_databases_list(parent_item, cursor, connection_name)
+
+            # 如果没有指定数据库（网络数据库），显示所有数据库列表
+            if not database and db_type in ['MySQL', 'StarRocks', 'PostgreSQL', 'SQL Server', 'Oracle']:
+                self.load_databases_list(parent_item, cursor, connection_name, db_type)
                 cursor.close()
                 return
-            
+
             # 加载表 - 直接添加到父节点，不使用分类
             tables = []
             if db_type in ['MySQL', 'StarRocks']:
                 cursor.execute("SHOW TABLES")
+                tables = cursor.fetchall()
+            elif db_type == 'PostgreSQL':
+                cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')")
+                tables = cursor.fetchall()
+            elif db_type == 'SQL Server':
+                cursor.execute("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'")
+                tables = cursor.fetchall()
+            elif db_type == 'Oracle':
+                cursor.execute("SELECT table_name FROM user_tables")
                 tables = cursor.fetchall()
             elif db_type == 'SQLite':
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
@@ -2902,20 +2950,44 @@ class MainWindow(QMainWindow):
         try:
             connection = connector.get_connection()
             cursor = connection.cursor()
-            
+
             # 获取数据库类型
             db_type = "MySQL"
             if hasattr(connector, 'get_database_type'):
                 db_type = connector.get_database_type()
 
+            # 根据数据库类型执行切换数据库操作
             if db_type in ['MySQL', 'StarRocks'] and resolved_database_name:
                 cursor.execute(f"USE `{resolved_database_name}`")
-            
+            elif db_type == 'PostgreSQL' and resolved_database_name:
+                cursor.execute(f"SET search_path TO {resolved_database_name}")
+            elif db_type == 'SQL Server' and resolved_database_name:
+                cursor.execute(f"USE [{resolved_database_name}]")
+            elif db_type == 'Oracle':
+                # Oracle 使用的是用户名/schema，不需要切换
+                pass
+
             # 获取当前数据库名（用于正确的表引用）
             current_db = None
             if db_type in ['MySQL', 'StarRocks']:
                 try:
                     cursor.execute("SELECT DATABASE()")
+                    result = cursor.fetchone()
+                    if result and result[0]:
+                        current_db = result[0]
+                except:
+                    pass
+            elif db_type == 'PostgreSQL':
+                try:
+                    cursor.execute("SELECT current_database()")
+                    result = cursor.fetchone()
+                    if result and result[0]:
+                        current_db = result[0]
+                except:
+                    pass
+            elif db_type == 'SQL Server':
+                try:
+                    cursor.execute("SELECT DB_NAME()")
                     result = cursor.fetchone()
                     if result and result[0]:
                         current_db = result[0]
@@ -2930,6 +3002,54 @@ class MainWindow(QMainWindow):
                     cursor.execute(f"SHOW COLUMNS FROM `{current_db}`.`{table_name}`")
                 else:
                     cursor.execute(f"SHOW COLUMNS FROM `{table_name}`")
+                columns = cursor.fetchall()
+                for col in columns:
+                    col_item = QTreeWidgetItem(table_item)
+                    col_name = col[0]
+                    col_type = col[1]
+                    col_item.setText(0, f"{col_name} ({col_type})")
+                    col_item.setIcon(0, self.icon_column)
+                    col_item.setData(0, Qt.UserRole, {'type': 'column', 'name': col_name})
+            elif db_type == 'PostgreSQL':
+                # PostgreSQL 使用 information_schema
+                cursor.execute("""
+                    SELECT column_name, data_type
+                    FROM information_schema.columns
+                    WHERE table_name = %s
+                    ORDER BY ordinal_position
+                """, (table_name,))
+                columns = cursor.fetchall()
+                for col in columns:
+                    col_item = QTreeWidgetItem(table_item)
+                    col_name = col[0]
+                    col_type = col[1]
+                    col_item.setText(0, f"{col_name} ({col_type})")
+                    col_item.setIcon(0, self.icon_column)
+                    col_item.setData(0, Qt.UserRole, {'type': 'column', 'name': col_name})
+            elif db_type == 'SQL Server':
+                # SQL Server 使用 information_schema
+                cursor.execute("""
+                    SELECT COLUMN_NAME, DATA_TYPE
+                    FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_NAME = %s
+                    ORDER BY ORDINAL_POSITION
+                """, (table_name,))
+                columns = cursor.fetchall()
+                for col in columns:
+                    col_item = QTreeWidgetItem(table_item)
+                    col_name = col[0]
+                    col_type = col[1]
+                    col_item.setText(0, f"{col_name} ({col_type})")
+                    col_item.setIcon(0, self.icon_column)
+                    col_item.setData(0, Qt.UserRole, {'type': 'column', 'name': col_name})
+            elif db_type == 'Oracle':
+                # Oracle 使用 ALL_TAB_COLUMNS
+                cursor.execute("""
+                    SELECT COLUMN_NAME, DATA_TYPE
+                    FROM ALL_TAB_COLUMNS
+                    WHERE TABLE_NAME = UPPER(:1)
+                    ORDER BY COLUMN_ID
+                """, (table_name,))
                 columns = cursor.fetchall()
                 for col in columns:
                     col_item = QTreeWidgetItem(table_item)
@@ -2970,25 +3090,42 @@ class MainWindow(QMainWindow):
             error_item = QTreeWidgetItem(table_item)
             error_item.setText(0, f"加载列失败: {str(e)}")
     
-    def load_databases_list(self, parent_item, cursor, connection_name):
+    def load_databases_list(self, parent_item, cursor, connection_name, db_type='MySQL'):
         """加载数据库列表（用于未指定数据库的连接）"""
         try:
-            cursor.execute("SHOW DATABASES")
-            databases = cursor.fetchall()
-            
+            databases = []
+
+            # 根据数据库类型执行不同的查询
+            if db_type in ['MySQL', 'StarRocks']:
+                cursor.execute("SHOW DATABASES")
+                databases = cursor.fetchall()
+                # MySQL/StarRocks 的系统数据库列表
+                system_dbs = ['information_schema', 'mysql', 'performance_schema', 'sys']
+            elif db_type == 'PostgreSQL':
+                cursor.execute("SELECT datname FROM pg_database WHERE datistemplate = false")
+                databases = cursor.fetchall()
+                # PostgreSQL 的系统数据库列表
+                system_dbs = ['postgres', 'template0', 'template1']
+            elif db_type == 'SQL Server':
+                cursor.execute("SELECT name FROM sys.databases WHERE database_id > 4")  # 跳过系统数据库
+                databases = cursor.fetchall()
+                system_dbs = ['master', 'tempdb', 'model', 'msdb']
+            elif db_type == 'Oracle':
+                # Oracle 不像其他数据库那样有多个数据库，使用用户名作为区分
+                cursor.execute("SELECT username FROM all_users ORDER BY username")
+                databases = cursor.fetchall()
+                system_dbs = ['SYS', 'SYSTEM', 'OUTLN', 'DIP', 'ORACLE_OCM']
+
             # 创建数据库节点
             databases_node = QTreeWidgetItem(parent_item)
             databases_node.setText(0, self.tr('databases_list'))
             databases_node.setIcon(0, self.icon_database)
             databases_node.setData(0, Qt.UserRole, {'type': 'category', 'category': 'databases'})
-            
-            # 系统数据库列表
-            system_dbs = ['information_schema', 'mysql', 'performance_schema', 'sys']
-            
+
             for db in databases:
                 db_name = db[0]
                 db_item = QTreeWidgetItem(databases_node)
-                
+
                 # 系统数据库用灰色显示
                 if db_name in system_dbs:
                     db_item.setText(0, db_name)
@@ -2996,24 +3133,25 @@ class MainWindow(QMainWindow):
                 else:
                     db_item.setText(0, db_name)
                     db_item.setIcon(0, self.icon_database)
-                
+
                 db_item.setData(0, Qt.UserRole, {
                     'type': 'database',
                     'name': db_name,
-                    'connection': connection_name
+                    'connection': connection_name,
+                    'db_type': db_type  # 添加数据库类型信息
                 })
-                
+
                 # 添加占位符，使数据库节点可展开（但不显示）
                 placeholder = QTreeWidgetItem(db_item)
                 placeholder.setHidden(True)  # 隐藏占位符，避免显示空白行
                 placeholder.setData(0, Qt.UserRole, {'type': 'placeholder'})
-            
+
             databases_node.setExpanded(True)
             self.status_bar.showMessage(self.tr('msg_loaded_n_databases', len(databases)))
-            
+
             # 确保父节点保持展开状态
             parent_item.setExpanded(True)
-            
+
         except Exception as e:
             error_item = QTreeWidgetItem(parent_item)
             error_item.setText(0, f"加载数据库列表失败: {str(e)}")
@@ -3282,7 +3420,7 @@ class MainWindow(QMainWindow):
             self.current_connector = connector
 
             config = self.connections.get(connection_name, {})
-            if db_type in ['MySQL', 'StarRocks']:
+            if db_type in ['MySQL', 'StarRocks', 'PostgreSQL', 'SQL Server', 'Oracle']:
                 status_text = self.tr('status_connected_to_db', db_name, config.get('host', ''), config.get('port', ''))
             else:
                 status_text = self.tr('status_connected_to', connection_name)
@@ -3507,6 +3645,18 @@ GROUP BY TABLE_SCHEMA;
             if db_type in ['MySQL', 'StarRocks']:
                 cursor.execute(f"SHOW TABLES FROM `{db_name}`")
                 tables = [row[0] for row in cursor.fetchall()]
+            elif db_type == 'PostgreSQL':
+                cursor.execute("""
+                    SELECT tablename FROM pg_tables
+                    WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+                """)
+                tables = [row[0] for row in cursor.fetchall()]
+            elif db_type == 'SQL Server':
+                cursor.execute(f"SELECT TABLE_NAME FROM [{db_name}].INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'")
+                tables = [row[0] for row in cursor.fetchall()]
+            elif db_type == 'Oracle':
+                cursor.execute("SELECT table_name FROM user_tables")
+                tables = [row[0] for row in cursor.fetchall()]
             elif db_type == 'SQLite':
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
                 tables = [row[0] for row in cursor.fetchall()]
@@ -3524,6 +3674,13 @@ GROUP BY TABLE_SCHEMA;
                 try:
                     if db_type == 'MySQL':
                         cursor.execute(f"SHOW CREATE VIEW `{db_name}`.`{table_name}`")
+                        is_view = cursor.fetchone() is not None
+                    elif db_type == 'PostgreSQL':
+                        cursor.execute("""
+                            SELECT viewname FROM pg_views
+                            WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+                            AND viewname = %s
+                        """, (table_name,))
                         is_view = cursor.fetchone() is not None
                     elif db_type == 'SQLite':
                         cursor.execute(f"SELECT sql FROM sqlite_master WHERE type='view' AND name='{table_name}'")
@@ -3678,8 +3835,16 @@ GROUP BY TABLE_SCHEMA;
             db_type = self.current_connector.get_database_type()
 
         escaped_table = self.escape_identifier(table_name)
-        if db_type in ['MySQL', 'StarRocks']:
-            sql = f"DESC {escaped_table}"
+        if db_type in ['MySQL', 'StarRocks', 'PostgreSQL', 'SQL Server', 'Oracle']:
+            # For these databases, use standard DESCRIBE or information_schema
+            if db_type == 'PostgreSQL':
+                sql = f"SELECT * FROM information_schema.columns WHERE table_name = '{escaped_table}'"
+            elif db_type == 'SQL Server':
+                sql = f"SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{escaped_table}'"
+            elif db_type == 'Oracle':
+                sql = f"SELECT * FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = UPPER('{escaped_table}')"
+            else:
+                sql = f"DESC {escaped_table}"
         elif db_type == 'SQLite':
             sql = f"PRAGMA table_info({escaped_table})"
         elif db_type == 'DuckDB':
@@ -4685,7 +4850,7 @@ GROUP BY TABLE_SCHEMA;
         config = self.connections.get(connection_name, {})
         db_type = config.get('db_type', '')
 
-        if db_type in ['MySQL', 'StarRocks']:
+        if db_type in ['MySQL', 'StarRocks', 'PostgreSQL', 'SQL Server', 'Oracle']:
             db_name = config.get('database', '')
             host = config.get('host', '')
             port = config.get('port', '')

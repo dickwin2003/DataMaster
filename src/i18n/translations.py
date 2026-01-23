@@ -218,7 +218,7 @@ TRANSLATIONS = {
         <p><b>版本:</b> 1.0.0</p>
         <p><b>功能特点:</b></p>
         <ul>
-            <li>✅ 支持 MySQL、StarRocks、SQLite、DuckDB</li>
+            <li>✅ 支持 MySQL、StarRocks、PostgreSQL、SQL Server、Oracle、SQLite、DuckDB</li>
             <li>✅ 跨库查询和数据传输</li>
             <li>✅ SQL 语法高亮和行号显示</li>
             <li>✅ 常用 SQL 片段管理</li>
@@ -726,7 +726,7 @@ TRANSLATIONS = {
         <p><b>Version:</b> 1.0.0</p>
         <p><b>Features:</b></p>
         <ul>
-            <li>✅ Supports MySQL, StarRocks, SQLite, DuckDB</li>
+            <li>✅ Supports MySQL, StarRocks, PostgreSQL, SQL Server, Oracle, SQLite, DuckDB</li>
             <li>✅ Cross-database query and data transfer</li>
             <li>✅ SQL syntax highlighting and line numbers</li>
             <li>✅ Common SQL snippet management</li>
@@ -1234,7 +1234,7 @@ TRANSLATIONS = {
         <p><b>バージョン:</b> 1.0.0</p>
         <p><b>機能:</b></p>
         <ul>
-            <li>✅ MySQL、StarRocks、SQLite、DuckDB をサポート</li>
+            <li>✅ MySQL、StarRocks、PostgreSQL、SQL Server、Oracle、SQLite、DuckDB をサポート</li>
             <li>✅ クロスデータベースクエリとデータ転送</li>
             <li>✅ SQL 構文ハイライトと行番号表示</li>
             <li>✅ よく使う SQL スニペット管理</li>
