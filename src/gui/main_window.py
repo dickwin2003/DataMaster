@@ -1640,8 +1640,8 @@ class MainWindow(QMainWindow):
         """
         转义 SQL 标识符（表名、列名等）
         根据数据库类型使用不同的引号：
-        - DuckDB: 双引号 "
-        - 其他: 反引号 `
+        - MySQL, StarRocks: 反引号 `
+        - PostgreSQL, SQL Server, Oracle, DuckDB, SQLite: 双引号 "
 
         Args:
             name: 标识符名称
@@ -1657,10 +1657,10 @@ class MainWindow(QMainWindow):
         elif hasattr(self, 'current_connector') and self.current_connector and hasattr(self.current_connector, 'get_database_type'):
             db_type = self.current_connector.get_database_type()
 
-        # DuckDB 使用双引号
-        is_duckdb = db_type == 'DuckDB'
+        # PostgreSQL, SQL Server, Oracle, DuckDB, SQLite 使用双引号
+        uses_double_quotes = db_type in ['PostgreSQL', 'SQL Server', 'Oracle', 'DuckDB', 'SQLite']
 
-        if is_duckdb:
+        if uses_double_quotes:
             # 检查是否已经用双引号包裹
             if name.startswith('"') and name.endswith('"'):
                 return name
@@ -1668,7 +1668,7 @@ class MainWindow(QMainWindow):
             escaped = name.replace('"', '""')
             return f'"{escaped}"'
         else:
-            # 其他数据库使用反引号
+            # MySQL, StarRocks 使用反引号
             if name.startswith('`') and name.endswith('`'):
                 return name
             # 转义反引号
