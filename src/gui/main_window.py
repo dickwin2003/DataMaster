@@ -331,16 +331,27 @@ class ConnectionDialog(QDialog):
             'db_type': db_type,
             'database': self.database_input.text().strip()
         }
-        
+
         # 仅网络数据库需要这些字段
-        if db_type in ["MySQL", "StarRocks"]:
+        if db_type in ["MySQL", "StarRocks", "PostgreSQL", "SQL Server", "Oracle"]:
+            # 根据数据库类型设置默认端口
+            default_port = 3306
+            if db_type == "StarRocks":
+                default_port = 9030
+            elif db_type == "PostgreSQL":
+                default_port = 5432
+            elif db_type == "SQL Server":
+                default_port = 1433
+            elif db_type == "Oracle":
+                default_port = 1521
+
             data.update({
                 'host': self.host_input.text().strip(),
-                'port': int(self.port_input.text().strip()) if self.port_input.text().strip().isdigit() else 3306,
+                'port': int(self.port_input.text().strip()) if self.port_input.text().strip().isdigit() else default_port,
                 'user': self.user_input.text().strip(),
                 'password': self.password_input.text()
             })
-        
+
         return data
 
 
