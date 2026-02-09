@@ -113,7 +113,11 @@ class DatabaseExporter:
         try:
             if self.db_type in ['MySQL', 'StarRocks']:
                 cursor.execute(f"USE `{database}`")
-            cursor.execute(f"SELECT * FROM `{table}`")
+                cursor.execute(f"SELECT * FROM `{table}`")
+            elif self.db_type == 'PostgreSQL':
+                cursor.execute(f'SELECT * FROM "{table}"')
+            else:
+                cursor.execute(f"SELECT * FROM {table}")
             return cursor.fetchall()
         finally:
             cursor.close()

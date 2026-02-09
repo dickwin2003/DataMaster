@@ -68,8 +68,6 @@ a = Analysis(
         # 数据库驱动
         'pymysql',
         'psycopg2',
-        'pyodbc',
-        'cx_Oracle',
         'duckdb',
         'sqlite3',
         'pyarrow',
@@ -94,8 +92,6 @@ a = Analysis(
         'src.core.db_connector_mysql',
         'src.core.db_connector_starrocks',
         'src.core.db_connector_postgres',
-        'src.core.db_connector_sqlserver',
-        'src.core.db_connector_oracle',
         'src.core.db_connector_sqlite',
         'src.core.db_connector_duckdb',
         'src.core.sql_executor',

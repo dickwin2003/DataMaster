@@ -119,7 +119,7 @@ class QueryTab(QWidget):
         toolbar.addStretch()
 
         # 取消按钮（默认隐藏）
-        self.cancel_btn = QPushButton("⏹ 取消查询")
+        self.cancel_btn = QPushButton(self.tr('query_tab_cancel'))
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self.cancel_query)
         toolbar.addWidget(self.cancel_btn)

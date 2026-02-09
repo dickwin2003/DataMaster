@@ -29,7 +29,7 @@ class FileImportThread(QThread):
     progress = pyqtSignal(int, str)
     finished = pyqtSignal(bool, str, int)
 
-    def __init__(self, connector, table_name, columns, data, import_mode="create", tr=None):
+    def __init__(self, connector, table_name, columns, data, import_mode="create", tr_func=None):
         super().__init__()
         self.connector = connector
         self.table_name = table_name
@@ -37,7 +37,7 @@ class FileImportThread(QThread):
         self.data = data
         self.import_mode = import_mode  # create, append, replace
         # 翻译函数
-        self.tr = tr or (lambda key, *args: key.format(*args) if args else key)
+        self._tr_func = tr_func or (lambda key, *args: key.format(*args) if args else key)
 
     def run(self):
         try:
@@ -61,7 +61,7 @@ class FileImportThread(QThread):
             # 根据导入模式处理
             if self.import_mode == "create":
                 # 创建新表
-                self.progress.emit(10, self._tr('file_import_creating_table'))
+                self.progress.emit(10, self._tr_func('file_import_creating_table'))
 
                 column_defs = []
                 for col in self.columns:
@@ -71,23 +71,23 @@ class FileImportThread(QThread):
                 success, message = executor.execute(create_sql)
 
                 if not success:
-                    self.finished.emit(False, self._tr('file_import_create_table_failed', message), 0)
+                    self.finished.emit(False, self._tr_func('file_import_create_table_failed', message), 0)
                     return
 
             elif self.import_mode == "replace":
                 # 清空现有表
-                self.progress.emit(10, self._tr('file_import_emptying_table'))
+                self.progress.emit(10, self._tr_func('file_import_emptying_table'))
                 delete_sql = f"DELETE FROM {quote}{self.table_name}{quote}"
                 success, message = executor.execute(delete_sql)
 
                 if not success:
-                    self.finished.emit(False, self._tr('file_import_empty_failed', message), 0)
+                    self.finished.emit(False, self._tr_func('file_import_empty_failed', message), 0)
                     return
 
             # append 模式不需要额外操作，直接插入数据
 
             # 插入数据
-            self.progress.emit(30, self._tr('file_import_inserting_data', len(self.data)))
+            self.progress.emit(30, self._tr_func('file_import_inserting_data', len(self.data)))
 
             batch_size = 1000
             total_inserted = 0
@@ -136,13 +136,13 @@ class FileImportThread(QThread):
                     print(traceback.format_exc())
 
                 progress_pct = 30 + int((i + len(batch)) / len(self.data) * 60)
-                self.progress.emit(progress_pct, self._tr('file_import_inserted_n_of_m', total_inserted, len(self.data)))
+                self.progress.emit(progress_pct, self._tr_func('file_import_inserted_n_of_m', total_inserted, len(self.data)))
 
-            self.progress.emit(100, self._tr('file_import_complete'))
-            self.finished.emit(True, self._tr('file_import_success', total_inserted), total_inserted)
+            self.progress.emit(100, self._tr_func('file_import_complete'))
+            self.finished.emit(True, self._tr_func('file_import_success', total_inserted), total_inserted)
 
         except Exception as e:
-            self.finished.emit(False, self._tr('file_import_failed', str(e)), 0)
+            self.finished.emit(False, self._tr_func('file_import_failed', str(e)), 0)
 
 
 class FileImportDialog(QDialog, I18nMixin):
@@ -173,7 +173,7 @@ class FileImportDialog(QDialog, I18nMixin):
         self.file_path_input.setPlaceholderText(self._tr('file_import_support_types'))
         file_layout.addWidget(self.file_path_input)
 
-        browse_btn = QPushButton("📁 " + self._tr('browse'))
+        browse_btn = QPushButton(self._tr('browse'))
         browse_btn.clicked.connect(self.browse_file)
         file_layout.addWidget(browse_btn)
 
@@ -254,7 +254,7 @@ class FileImportDialog(QDialog, I18nMixin):
 
         self.table_mode_combo = QComboBox()
         self.table_mode_combo.addItem(self._tr('file_import_mode_create'))
-        self.table_mode_combo.addItem("导入到现有表")
+        self.table_mode_combo.addItem(self._tr('file_import_mode_append'))
         self.table_mode_combo.currentTextChanged.connect(self.on_table_mode_changed)
         table_mode_layout.addWidget(self.table_mode_combo)
         table_mode_layout.addStretch()
@@ -303,17 +303,12 @@ class FileImportDialog(QDialog, I18nMixin):
         # 按钮
         button_layout = QHBoxLayout()
 
-        self.import_btn = QPushButton("🚀 " + self._tr('file_import_import_btn'))
+        self.import_btn = QPushButton(self._tr('file_import_import_btn'))
         self.import_btn.clicked.connect(self.start_import)
         self.import_btn.setEnabled(False)
-        self.import_btn.setStyleSheet(
-            "QPushButton { background-color: #4CAF50; color: white; font-weight: bold; padding: 8px; }"
-            "QPushButton:hover { background-color: #45a049; }"
-            "QPushButton:disabled { background-color: #cccccc; }"
-        )
         button_layout.addWidget(self.import_btn)
         
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(self._tr('file_import_close'))
         close_btn.clicked.connect(self.reject)
         button_layout.addWidget(close_btn)
         
@@ -325,8 +320,8 @@ class FileImportDialog(QDialog, I18nMixin):
     def browse_file(self):
         """浏览文件"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择文件", "",
-            "支持的文件 (*.csv *.json *.xlsx *.xls *.parquet);;CSV 文件 (*.csv);;JSON 文件 (*.json);;Excel 文件 (*.xlsx *.xls);;Parquet 文件 (*.parquet);;所有文件 (*)"
+            self, self._tr('file_import_select_file'), "",
+            "Supported Files (*.csv *.json *.xlsx *.xls *.parquet);;CSV (*.csv);;JSON (*.json);;Excel (*.xlsx *.xls);;Parquet (*.parquet);;All Files (*)"
         )
 
         if file_path:
@@ -400,11 +395,11 @@ class FileImportDialog(QDialog, I18nMixin):
                 # 对象格式，检查是否有数组字段
                 self.parsed_data = self.flatten_json_dict(data)
             else:
-                QMessageBox.warning(self, "警告", "不支持的 JSON 格式")
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_unsupported_json'))
                 return
             
             if not self.parsed_data:
-                QMessageBox.warning(self, "警告", "JSON 文件为空或无法解析")
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_json_empty'))
                 return
             
             # 提取所有字段
@@ -425,16 +420,14 @@ class FileImportDialog(QDialog, I18nMixin):
             
             # 显示成功消息
             QMessageBox.information(
-                self, "成功", 
-                f"成功解析 JSON 文件\n\n"
-                f"字段数: {len(self.all_columns)}\n"
-                f"数据行数: {len(self.parsed_data)}"
+                self, self._tr('dialog_success'), 
+                self._tr('file_import_success_parse_json', len(self.all_columns), len(self.parsed_data))
             )
             
         except Exception as e:
             import traceback
             error_detail = traceback.format_exc()
-            QMessageBox.critical(self, "错误", f"解析 JSON 文件失败:\n\n{str(e)}\n\n{error_detail}")
+            QMessageBox.critical(self, self._tr('dialog_error'), self._tr('file_import_failed_parse_json', str(e), error_detail))
     
     def parse_excel(self):
         """解析 Excel 文件"""
@@ -476,17 +469,17 @@ class FileImportDialog(QDialog, I18nMixin):
                     
                 except ImportError:
                     QMessageBox.critical(
-                        self, "错误", 
-                        "读取 Excel 文件需要安装 openpyxl 或 pandas 库\n\n"
-                        "请运行以下命令安装:\n"
+                        self, self._tr('dialog_error'), 
+                        "Excel requires openpyxl or pandas library\n\n"
+                        "Install with:\n"
                         "pip install openpyxl\n"
-                        "或\n"
+                        "or\n"
                         "pip install pandas openpyxl"
                     )
                     return
             
             if not self.parsed_data:
-                QMessageBox.warning(self, "警告", "Excel 文件为空")
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_excel_empty'))
                 return
             
             # 自动设置表名
@@ -504,16 +497,14 @@ class FileImportDialog(QDialog, I18nMixin):
             
             # 显示成功消息
             QMessageBox.information(
-                self, "成功", 
-                f"成功解析 Excel 文件\n\n"
-                f"字段数: {len(self.all_columns)}\n"
-                f"数据行数: {len(self.parsed_data)}"
+                self, self._tr('dialog_success'), 
+                self._tr('file_import_success_parse_excel', '', len(self.all_columns), len(self.parsed_data))
             )
             
         except Exception as e:
             import traceback
             error_detail = traceback.format_exc()
-            QMessageBox.critical(self, "错误", f"解析 Excel 文件失败:\n\n{str(e)}\n\n{error_detail}")
+            QMessageBox.critical(self, self._tr('dialog_error'), self._tr('file_import_failed_parse_excel', str(e), error_detail))
 
     def parse_parquet(self):
         """解析 Parquet 文件"""
@@ -531,16 +522,16 @@ class FileImportDialog(QDialog, I18nMixin):
 
             except ImportError as e:
                 QMessageBox.critical(
-                    self, "错误",
-                    f"读取 Parquet 文件需要安装 pandas 和 pyarrow 库\n\n"
-                    f"缺少模块: {str(e)}\n\n"
-                    f"请运行以下命令安装:\n"
+                    self, self._tr('dialog_error'),
+                    f"Parquet requires pandas and pyarrow libraries\n\n"
+                    f"Missing module: {str(e)}\n\n"
+                    f"Install with:\n"
                     f"pip install pandas pyarrow"
                 )
                 return
 
             if not self.parsed_data:
-                QMessageBox.warning(self, "警告", "Parquet 文件为空")
+                QMessageBox.warning(self, self._tr('dialog_warning'), self._tr('file_import_parquet_empty'))
                 return
 
             # 自动设置表名
@@ -558,16 +549,14 @@ class FileImportDialog(QDialog, I18nMixin):
 
             # 显示成功消息
             QMessageBox.information(
-                self, "成功",
-                f"成功解析 Parquet 文件\n\n"
-                f"字段数: {len(self.all_columns)}\n"
-                f"数据行数: {len(self.parsed_data)}"
+                self, self._tr('dialog_success'),
+                self._tr('file_import_success_parse_parquet', len(self.all_columns), len(self.parsed_data))
             )
 
         except Exception as e:
             import traceback
             error_detail = traceback.format_exc()
-            QMessageBox.critical(self, "错误", f"解析 Parquet 文件失败:\n\n{str(e)}\n\n{error_detail}")
+            QMessageBox.critical(self, self._tr('dialog_error'), self._tr('file_import_failed_parse_parquet', str(e), error_detail))
 
     def flatten_json_list(self, data):
         """展平 JSON 数组"""
@@ -795,7 +784,7 @@ class FileImportDialog(QDialog, I18nMixin):
             
             # 填充下拉框
             self.existing_table_combo.clear()
-            self.existing_table_combo.addItem("-- 选择表 --")
+            self.existing_table_combo.addItem(self._tr('file_import_warning_select_table'))
             for table in tables:
                 self.existing_table_combo.addItem(table)
         
@@ -804,7 +793,7 @@ class FileImportDialog(QDialog, I18nMixin):
     
     def on_table_mode_changed(self, mode):
         """表模式改变"""
-        if mode == "新建表":
+        if self.table_mode_combo.currentIndex() == 0:
             self.table_name_input.setVisible(True)
             self.existing_table_combo.setVisible(False)
             self.import_mode_combo.setVisible(False)
@@ -873,7 +862,7 @@ class FileImportDialog(QDialog, I18nMixin):
         self.progress_bar.setValue(0)
 
         self.import_thread = FileImportThread(
-            self.connector, table_name, selected_columns, import_data, import_mode, self.tr
+            self.connector, table_name, selected_columns, import_data, import_mode, self._tr
         )
         self.import_thread.progress.connect(self.on_import_progress)
         self.import_thread.finished.connect(self.on_import_finished)

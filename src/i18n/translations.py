@@ -102,6 +102,8 @@ TRANSLATIONS = {
         'msg_connection_failed': '连接失败',
         'msg_disconnected': '✓ 已断开连接 \'{0}\'',
         'msg_query_complete': '✓ 查询完成，共 {0} 个结果集，{1} 行，耗时 {2}ms',
+        'msg_preview_complete': '✓ 预览 {0} 完成，{1} 行，耗时 {2}ms',
+        'msg_no_data': '无数据',
         'msg_query_failed': '✗ 查询失败',
         'msg_no_connection': '请先连接数据库',
         'msg_no_sql': '请输入 SQL 查询',
@@ -218,7 +220,7 @@ TRANSLATIONS = {
         <p><b>版本:</b> 1.0.0</p>
         <p><b>功能特点:</b></p>
         <ul>
-            <li>✅ 支持 MySQL、StarRocks、PostgreSQL、SQL Server、Oracle、SQLite、DuckDB</li>
+            <li>✅ 支持 MySQL、StarRocks、PostgreSQL、SQLite、DuckDB</li>
             <li>✅ 跨库查询和数据传输</li>
             <li>✅ SQL 语法高亮和行号显示</li>
             <li>✅ 常用 SQL 片段管理</li>
@@ -333,6 +335,7 @@ TRANSLATIONS = {
         'context_edit': '编辑',
         'context_delete': '删除',
         'context_refresh': '刷新',
+        'context_preview_200': '预览数据 (前200行)',
         'context_query_data': '查询数据 (前100行)',
         'context_query_all': '查询全部数据',
         'context_view_structure': '查看表结构',
@@ -390,9 +393,9 @@ TRANSLATIONS = {
         'query_tab_tasks': '任务:',
         'query_tab_select_task': '-- 选择任务 --',
         'query_tab_load': '加载',
-        'query_tab_cancel': '⏹ 取消查询',
-        'query_tab_execute_f5': '▶ 执行查询 (F5)',
-        'query_tab_save_task': '💾 保存任务',
+        'query_tab_cancel': '取消查询',
+        'query_tab_execute_f5': '执行查询 (F5)',
+        'query_tab_save_task': '保存任务',
         'query_tab_sql_label': 'SQL 查询（支持多条，用分号;分隔）:',
         'query_tab_sql_placeholder': "-- 输入 SQL 查询，多条查询用分号分隔\n-- 提示：可以选中部分 SQL 后按 F5 只执行选中的部分\n-- 示例:\nSELECT * FROM user WHERE age > 18;\nINSERT INTO user (name, age) VALUES ('张三', 25);\nUPDATE user SET age = 26 WHERE name = '张三';",
         'query_tab_connection_not_connected': '未连接',
@@ -509,6 +512,40 @@ TRANSLATIONS = {
         'file_import_warning_select_at_least_one': '请至少选择一个字段',
         'file_import_confirm_import': '确认导入',
         'file_import_confirm_import_msg': '确定要导入 {0} 行数据到表 {1} 吗？',
+
+        # 树节点
+        'node_tables': '📊 表',
+        'node_views': '🔍 视图',
+        'tree_no_tables_or_views': '📭 暂无表或视图',
+        'tree_load_failed': '❌ 加载失败: {0}',
+        'tree_load_columns_failed': '加载列失败: {0}',
+        'tree_load_db_list_failed': '加载数据库列表失败: {0}',
+        'tree_connection_not_active': '连接未激活',
+        'tree_load_failed_short': '加载失败: {0}',
+
+        # 确认对话框
+        'confirm_query_all': '确认查询',
+        'confirm_query_all_msg': "确定要查询表 '{0}' 的全部数据吗？\n数据量大时可能需要较长时间。",
+        'confirm_truncate': '确认清空',
+        'confirm_truncate_msg': "确定要清空表 '{0}' 的所有数据吗？\n此操作不可恢复！",
+        'confirm_drop': '确认删除',
+        'confirm_drop_msg': "确定要删除表 '{0}' 吗？\n此操作不可恢复！",
+        'confirm_close_all_tabs': '确定要关闭所有查询窗口吗？',
+        'msg_at_least_one_query_tab': '至少需要保留一个查询窗口',
+
+        # 文件对话框标题
+        'file_dialog_export_data': '导出数据',
+        'file_dialog_export_schema': '导出数据库结构',
+        'file_dialog_export_schema_data': '导出数据库结构和数据',
+        'file_dialog_select_output_dir': '选择输出目录',
+        'file_filter_sql_all': 'SQL 文件 (*.sql);;所有文件 (*)',
+        'file_filter_sql_csv': 'SQL 文件 (*.sql);;CSV 文件 (*.csv);;所有文件 (*.*)',
+
+        # 跨库查询错误
+        'cross_db_query_failed_label': '❌ 跨库查询失败',
+        'cross_db_copy_error': '📋 复制错误信息',
+        'cross_db_error_info': '错误信息:\n{0}\n\nSQL:\n{1}',
+        'cross_db_query_connection': '跨库查询',
     },
     
     'en_US': {
@@ -610,6 +647,8 @@ TRANSLATIONS = {
         'msg_connection_failed': 'Connection failed',
         'msg_disconnected': '✓ Disconnected \'{0}\'',
         'msg_query_complete': '✓ Query completed: {0} result sets, {1} rows, {2}ms',
+        'msg_preview_complete': '✓ Preview {0} complete, {1} rows, {2}ms',
+        'msg_no_data': 'No data',
         'msg_query_failed': '✗ Query failed',
         'msg_no_connection': 'Please connect to a database first',
         'msg_no_sql': 'Please enter SQL query',
@@ -726,7 +765,7 @@ TRANSLATIONS = {
         <p><b>Version:</b> 1.0.0</p>
         <p><b>Features:</b></p>
         <ul>
-            <li>✅ Supports MySQL, StarRocks, PostgreSQL, SQL Server, Oracle, SQLite, DuckDB</li>
+            <li>✅ Supports MySQL, StarRocks, PostgreSQL, SQLite, DuckDB</li>
             <li>✅ Cross-database query and data transfer</li>
             <li>✅ SQL syntax highlighting and line numbers</li>
             <li>✅ Common SQL snippet management</li>
@@ -841,6 +880,7 @@ TRANSLATIONS = {
         'context_edit': 'Edit',
         'context_delete': 'Delete',
         'context_refresh': 'Refresh',
+        'context_preview_200': 'Preview Data (Top 200 rows)',
         'context_query_data': 'Query Data (First 100 rows)',
         'context_query_all': 'Query All Data',
         'context_view_structure': 'View Table Structure',
@@ -898,9 +938,9 @@ TRANSLATIONS = {
         'query_tab_tasks': 'Tasks:',
         'query_tab_select_task': '-- Select a task --',
         'query_tab_load': 'Load',
-        'query_tab_cancel': '⏹ Cancel',
-        'query_tab_execute_f5': '▶ Execute (F5)',
-        'query_tab_save_task': '💾 Save Task',
+        'query_tab_cancel': 'Cancel',
+        'query_tab_execute_f5': 'Execute (F5)',
+        'query_tab_save_task': 'Save Task',
         'query_tab_sql_label': 'SQL Query (multiple statements separated by semicolon):',
         'query_tab_sql_placeholder': "-- Enter SQL query, separate multiple statements with semicolon\n-- Tip: Select part of SQL and press F5 to execute only selection\n-- Example:\nSELECT * FROM user WHERE age > 18;\nINSERT INTO user (name, age) VALUES ('John', 25);\nUPDATE user SET age = 26 WHERE name = 'John';",
         'query_tab_connection_not_connected': 'Not connected',
@@ -1017,6 +1057,40 @@ TRANSLATIONS = {
         'file_import_warning_select_at_least_one': 'Please select at least one field',
         'file_import_confirm_import': 'Confirm Import',
         'file_import_confirm_import_msg': 'Import {0} rows to table {1}?',
+
+        # Tree nodes
+        'node_tables': '📊 Tables',
+        'node_views': '🔍 Views',
+        'tree_no_tables_or_views': '📭 No tables or views',
+        'tree_load_failed': '❌ Load failed: {0}',
+        'tree_load_columns_failed': 'Failed to load columns: {0}',
+        'tree_load_db_list_failed': 'Failed to load database list: {0}',
+        'tree_connection_not_active': 'Connection not active',
+        'tree_load_failed_short': 'Load failed: {0}',
+
+        # Confirm dialogs
+        'confirm_query_all': 'Confirm Query',
+        'confirm_query_all_msg': "Query all data from table '{0}'?\nThis may take a while for large tables.",
+        'confirm_truncate': 'Confirm Truncate',
+        'confirm_truncate_msg': "Truncate all data in table '{0}'?\nThis action cannot be undone!",
+        'confirm_drop': 'Confirm Drop',
+        'confirm_drop_msg': "Drop table '{0}'?\nThis action cannot be undone!",
+        'confirm_close_all_tabs': 'Close all query tabs?',
+        'msg_at_least_one_query_tab': 'At least one query tab must remain',
+
+        # File dialog titles
+        'file_dialog_export_data': 'Export Data',
+        'file_dialog_export_schema': 'Export Database Schema',
+        'file_dialog_export_schema_data': 'Export Database Schema and Data',
+        'file_dialog_select_output_dir': 'Select Output Directory',
+        'file_filter_sql_all': 'SQL Files (*.sql);;All Files (*)',
+        'file_filter_sql_csv': 'SQL Files (*.sql);;CSV Files (*.csv);;All Files (*.*)',
+
+        # Cross-DB query error
+        'cross_db_query_failed_label': '❌ Cross-DB Query Failed',
+        'cross_db_copy_error': '📋 Copy Error',
+        'cross_db_error_info': 'Error:\n{0}\n\nSQL:\n{1}',
+        'cross_db_query_connection': 'Cross-DB Query',
     },
     
     'ja_JP': {
@@ -1118,6 +1192,8 @@ TRANSLATIONS = {
         'msg_connection_failed': '接続に失敗しました',
         'msg_disconnected': '✓ \'{0}\'を切断しました',
         'msg_query_complete': '✓ クエリ完了、{0}件の結果セット、{1}行、{2}ms',
+        'msg_preview_complete': '✓ {0} プレビュー完了、{1}行、{2}ms',
+        'msg_no_data': 'データなし',
         'msg_query_failed': '✗ クエリに失敗しました',
         'msg_no_connection': '最初にデータベースに接続してください',
         'msg_no_sql': 'SQLクエリを入力してください',
@@ -1234,7 +1310,7 @@ TRANSLATIONS = {
         <p><b>バージョン:</b> 1.0.0</p>
         <p><b>機能:</b></p>
         <ul>
-            <li>✅ MySQL、StarRocks、PostgreSQL、SQL Server、Oracle、SQLite、DuckDB をサポート</li>
+            <li>✅ MySQL、StarRocks、PostgreSQL、SQLite、DuckDB をサポート</li>
             <li>✅ クロスデータベースクエリとデータ転送</li>
             <li>✅ SQL 構文ハイライトと行番号表示</li>
             <li>✅ よく使う SQL スニペット管理</li>
@@ -1349,6 +1425,7 @@ TRANSLATIONS = {
         'context_edit': '編集',
         'context_delete': '削除',
         'context_refresh': '更新',
+        'context_preview_200': 'データプレビュー（最初の200行）',
         'context_query_data': 'データをクエリ（最初の100行）',
         'context_query_all': 'すべてのデータをクエリ',
         'context_view_structure': 'テーブル構造を表示',
@@ -1406,9 +1483,9 @@ TRANSLATIONS = {
         'query_tab_tasks': 'タスク:',
         'query_tab_select_task': '-- タスクを選択 --',
         'query_tab_load': '読み込み',
-        'query_tab_cancel': '⏹ キャンセル',
-        'query_tab_execute_f5': '▶ 実行 (F5)',
-        'query_tab_save_task': '💾 タスクを保存',
+        'query_tab_cancel': 'キャンセル',
+        'query_tab_execute_f5': '実行 (F5)',
+        'query_tab_save_task': 'タスクを保存',
         'query_tab_sql_label': 'SQLクエリ（複数はセミコロンで区切る）:',
         'query_tab_sql_placeholder': "-- SQLクエリを入力、複数はセミコロンで区切る\n-- ヒント：SQLの一部を選択してF5を押すと、選択部分のみ実行されます\n-- 例:\nSELECT * FROM user WHERE age > 18;\nINSERT INTO user (name, age) VALUES ('太郎', 25);\nUPDATE user SET age = 26 WHERE name = '太郎';",
         'query_tab_connection_not_connected': '未接続',
@@ -1525,5 +1602,39 @@ TRANSLATIONS = {
         'file_import_warning_select_at_least_one': '少なくとも 1 つのフィールドを選択してください',
         'file_import_confirm_import': 'インポート確認',
         'file_import_confirm_import_msg': '{0} 行をテーブル {1} にインポートしますか？',
+
+        # ツリーノード
+        'node_tables': '📊 テーブル',
+        'node_views': '🔍 ビュー',
+        'tree_no_tables_or_views': '📭 テーブルまたはビューがありません',
+        'tree_load_failed': '❌ 読み込み失敗: {0}',
+        'tree_load_columns_failed': '列の読み込み失敗: {0}',
+        'tree_load_db_list_failed': 'データベースリストの読み込み失敗: {0}',
+        'tree_connection_not_active': '接続がアクティブではありません',
+        'tree_load_failed_short': '読み込み失敗: {0}',
+
+        # 確認ダイアログ
+        'confirm_query_all': 'クエリ確認',
+        'confirm_query_all_msg': "テーブル '{0}' のすべてのデータをクエリしますか？\n大量のデータがある場合、時間がかかることがあります。",
+        'confirm_truncate': '切り捨て確認',
+        'confirm_truncate_msg': "テーブル '{0}' のすべてのデータを切り捨てますか？\nこの操作は元に戻せません！",
+        'confirm_drop': '削除確認',
+        'confirm_drop_msg': "テーブル '{0}' を削除しますか？\nこの操作は元に戻せません！",
+        'confirm_close_all_tabs': 'すべてのクエリタブを閉じますか？',
+        'msg_at_least_one_query_tab': '少なくとも1つのクエリタブが必要です',
+
+        # ファイルダイアログタイトル
+        'file_dialog_export_data': 'データをエクスポート',
+        'file_dialog_export_schema': 'データベーススキーマをエクスポート',
+        'file_dialog_export_schema_data': 'データベーススキーマとデータをエクスポート',
+        'file_dialog_select_output_dir': '出力ディレクトリを選択',
+        'file_filter_sql_all': 'SQL ファイル (*.sql);;すべてのファイル (*)',
+        'file_filter_sql_csv': 'SQL ファイル (*.sql);;CSV ファイル (*.csv);;すべてのファイル (*.*)',
+
+        # クロスDBクエリエラー
+        'cross_db_query_failed_label': '❌ クロスDBクエリ失敗',
+        'cross_db_copy_error': '📋 エラーをコピー',
+        'cross_db_error_info': 'エラー情報:\n{0}\n\nSQL:\n{1}',
+        'cross_db_query_connection': 'クロスDBクエリ',
     }
 }

@@ -142,7 +142,7 @@ class CrossDBSQLExecutor:
         except Exception as e:
             return False, None, f"执行跨库查询失败: {str(e)}"
     
-    def _execute_cross_db_select(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_select(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """
         执行跨库 SELECT 查询
         
@@ -201,7 +201,7 @@ class CrossDBSQLExecutor:
             # 多连接查询，暂不支持复杂的 JOIN
             return False, None, "暂不支持跨多个连接的复杂查询，请使用跨库传输功能"
     
-    def _execute_cross_db_insert(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_insert(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """
         执行跨库 INSERT ... SELECT 语句
         
@@ -242,7 +242,7 @@ class CrossDBSQLExecutor:
                 return False, None, "SELECT 语句中未找到跨库表引用"
             
             # 获取源连接
-            source_connections = set([conn_name for conn_name, _ in select_references])
+            source_connections = set([conn_name for conn_name, _, _ in select_references])
             
             if len(source_connections) > 1:
                 return False, None, "SELECT 语句中不能引用多个连接的表"
@@ -254,9 +254,12 @@ class CrossDBSQLExecutor:
             
             # 替换 SELECT SQL 中的连接前缀
             modified_select = select_sql
-            for ref_conn, table_name in select_references:
+            for ref_conn, db_name, table_name in select_references:
                 if ref_conn == source_conn:
-                    modified_select = modified_select.replace(f"{ref_conn}.{table_name}", table_name)
+                    if db_name:
+                        modified_select = modified_select.replace(f"{ref_conn}.{db_name}.{table_name}", f"{db_name}.{table_name}")
+                    else:
+                        modified_select = modified_select.replace(f"{ref_conn}.{table_name}", table_name)
             
             # 执行 SELECT
             source_connection = source_connector.get_connection()
@@ -304,7 +307,7 @@ class CrossDBSQLExecutor:
         except Exception as e:
             return False, None, f"执行跨库 INSERT 失败: {str(e)}"
     
-    def _execute_cross_db_create(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_create(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """
         执行跨库 CREATE TABLE ... AS SELECT
         
@@ -505,27 +508,27 @@ class CrossDBSQLExecutor:
         except Exception as e:
             return False, None, f"执行跨库 CREATE 失败: {str(e)}"
     
-    def _execute_cross_db_update(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_update(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """执行跨库 UPDATE 语句"""
         return self._execute_single_connection_dml(sql, references, 'UPDATE')
     
-    def _execute_cross_db_delete(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_delete(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """执行跨库 DELETE 语句"""
         return self._execute_single_connection_dml(sql, references, 'DELETE')
     
-    def _execute_cross_db_drop(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_drop(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """执行跨库 DROP 语句"""
         return self._execute_single_connection_dml(sql, references, 'DROP')
     
-    def _execute_cross_db_alter(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_alter(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """执行跨库 ALTER 语句"""
         return self._execute_single_connection_dml(sql, references, 'ALTER')
     
-    def _execute_cross_db_truncate(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_truncate(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """执行跨库 TRUNCATE 语句"""
         return self._execute_single_connection_dml(sql, references, 'TRUNCATE')
     
-    def _execute_cross_db_generic(self, sql: str, references: List[Tuple[str, str]]) -> Tuple[bool, Any, str]:
+    def _execute_cross_db_generic(self, sql: str, references: List[Tuple[str, str, str]]) -> Tuple[bool, Any, str]:
         """执行通用跨库 SQL 语句"""
         return self._execute_single_connection_dml(sql, references, 'GENERIC')
     
@@ -571,7 +574,7 @@ class CrossDBSQLExecutor:
         except Exception as e:
             return False, None, f"执行失败: {str(e)}"
     
-    def _execute_single_connection_dml(self, sql: str, references: List[Tuple[str, str]], operation: str) -> Tuple[bool, Any, str]:
+    def _execute_single_connection_dml(self, sql: str, references: List[Tuple[str, str, str]], operation: str) -> Tuple[bool, Any, str]:
         """
         执行单连接的 DML/DDL 操作
         """

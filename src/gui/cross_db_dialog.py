@@ -2,7 +2,7 @@
 跨库传输对话框 - 在不同数据库之间传输数据
 """
 from PyQt5.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
+    QApplication, QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
     QPushButton, QComboBox, QTextEdit, QGroupBox, QMessageBox,
     QProgressBar, QCheckBox, QSpinBox
 )
@@ -16,152 +16,210 @@ class I18nMixin:
     def tr(self):
         """获取翻译方法"""
         # 从主窗口获取语言管理器
-        if hasattr(self, 'language_manager'):
-            return self.language_manager.get_text
+        if hasattr(self, 'language_manager') and self.language_manager:
+            return self.language_manager.tr
         # 如果没有，返回一个简单的回退方法
         def fallback(key, *args):
             return key.format(*args) if args else key
         return fallback
 
 
+def _sanitize_value(val):
+    """将 DuckDB / numpy 等特殊类型转为 Python 原生类型，避免 pymysql 序列化失败"""
+    if val is None:
+        return None
+    t = type(val).__name__
+    if t in ('int64', 'int32', 'int16', 'int8', 'uint64', 'uint32', 'uint16', 'uint8'):
+        return int(val)
+    if t in ('float64', 'float32', 'float16'):
+        return float(val)
+    if t == 'Decimal':
+        return float(val)
+    if t == 'bytes':
+        return val
+    if t in ('date', 'datetime', 'time', 'Timestamp'):
+        return val
+    if t == 'bool_':
+        return bool(val)
+    if t not in ('str', 'int', 'float', 'bool', 'NoneType', 'date', 'datetime', 'time',
+                 'timedelta', 'Decimal', 'bytes', 'bytearray'):
+        return str(val)
+    return val
+
+
+def _sanitize_rows(rows):
+    """批量转换行数据"""
+    return [tuple(_sanitize_value(v) for v in row) for row in rows]
+
+
+def _map_column_type_str(type_name, target_db_type):
+    """根据源数据库列类型名(字符串)映射到目标数据库类型。
+
+    DuckDB cursor.description 返回的 type_code 是字符串 (如 'VARCHAR', 'BIGINT')，
+    而 MySQL/pymysql 返回整数 type_code。此函数同时处理两种情况。
+    """
+    # 如果 type_name 是整数 (MySQL source)，用老的映射
+    if isinstance(type_name, int):
+        if target_db_type == 'DuckDB':
+            int_map = {0: 'INTEGER', 1: 'VARCHAR', 2: 'INTEGER', 3: 'INTEGER',
+                       4: 'TIMESTAMP', 5: 'DATE', 12: 'TIMESTAMP',
+                       253: 'VARCHAR', 254: 'VARCHAR'}
+            return int_map.get(type_name, 'VARCHAR')
+        else:
+            int_map = {0: 'INT', 1: 'VARCHAR(255)', 2: 'INT', 3: 'BIGINT',
+                       4: 'DATETIME', 5: 'DATE', 12: 'DATETIME',
+                       253: 'VARCHAR(255)', 254: 'TEXT'}
+            return int_map.get(type_name, 'VARCHAR(255)')
+
+    # type_name 是字符串 (DuckDB source)
+    tn = str(type_name).upper()
+
+    if target_db_type in ('DuckDB', 'SQLite'):
+        # DuckDB/SQLite 目标 - 直接透传大部分类型
+        str_map = {
+            'BOOLEAN': 'BOOLEAN', 'BOOL': 'BOOLEAN',
+            'TINYINT': 'TINYINT', 'SMALLINT': 'SMALLINT', 'INTEGER': 'INTEGER',
+            'INT': 'INTEGER', 'BIGINT': 'BIGINT', 'HUGEINT': 'BIGINT',
+            'FLOAT': 'FLOAT', 'DOUBLE': 'DOUBLE', 'DECIMAL': 'DECIMAL',
+            'REAL': 'REAL', 'NUMERIC': 'NUMERIC',
+            'VARCHAR': 'VARCHAR', 'TEXT': 'TEXT', 'STRING': 'VARCHAR',
+            'DATE': 'DATE', 'TIME': 'TIME',
+            'TIMESTAMP': 'TIMESTAMP', 'DATETIME': 'TIMESTAMP',
+            'TIMESTAMP WITH TIME ZONE': 'TIMESTAMP',
+            'BLOB': 'BLOB', 'BYTEA': 'BLOB',
+            'UUID': 'VARCHAR', 'JSON': 'VARCHAR',
+            'INTERVAL': 'VARCHAR',
+        }
+        for key, val in str_map.items():
+            if key in tn:
+                return val
+        return 'VARCHAR'
+    else:
+        # MySQL/StarRocks/PostgreSQL 目标
+        str_map = {
+            'BOOLEAN': 'TINYINT(1)', 'BOOL': 'TINYINT(1)',
+            'TINYINT': 'TINYINT', 'SMALLINT': 'SMALLINT', 'INTEGER': 'INT',
+            'INT': 'INT', 'BIGINT': 'BIGINT', 'HUGEINT': 'BIGINT',
+            'FLOAT': 'FLOAT', 'DOUBLE': 'DOUBLE', 'DECIMAL': 'DECIMAL(20,6)',
+            'REAL': 'FLOAT', 'NUMERIC': 'DECIMAL(20,6)',
+            'VARCHAR': 'VARCHAR(500)', 'TEXT': 'TEXT', 'STRING': 'VARCHAR(500)',
+            'DATE': 'DATE', 'TIME': 'TIME',
+            'TIMESTAMP': 'DATETIME', 'DATETIME': 'DATETIME',
+            'TIMESTAMP WITH TIME ZONE': 'DATETIME',
+            'BLOB': 'BLOB', 'BYTEA': 'BLOB',
+            'UUID': 'VARCHAR(36)', 'JSON': 'JSON',
+            'INTERVAL': 'VARCHAR(100)',
+        }
+        for key, val in str_map.items():
+            if key in tn:
+                return val
+        return 'VARCHAR(255)'
+
+
 class CrossDBTransferThread(QThread):
-    """跨库传输线程"""
+    """跨库传输线程 - 只负责向目标数据库写入数据（不访问源数据库）"""
     progress = pyqtSignal(int, str)  # 进度, 消息
     finished = pyqtSignal(bool, str)  # 成功, 消息
 
-    def __init__(self, source_connector, target_connector, sql, target_table,
+    def __init__(self, target_connector, prefetched_columns, prefetched_description,
+                 prefetched_rows, target_table,
                  batch_size=1000, create_table=True, tr=None):
         super().__init__()
-        self.source_connector = source_connector
         self.target_connector = target_connector
-        self.sql = sql
+        self.columns = prefetched_columns
+        self.description = prefetched_description
+        self.all_rows = prefetched_rows
         self.target_table = target_table
         self.batch_size = batch_size
         self.create_table = create_table
-        # 翻译函数
         self.tr = tr or (lambda key, *args: key.format(*args) if args else key)
+        self._is_running = True
+
+    def stop(self):
+        self._is_running = False
 
     def run(self):
         try:
-            # 1. 从源数据库查询数据
-            self.progress.emit(10, self.tr('cross_db_querying_source'))
-            source_conn = self.source_connector.get_connection()
-            source_cursor = source_conn.cursor()
-            source_cursor.execute(self.sql)
-
-            # 获取列信息
-            columns = [desc[0] for desc in source_cursor.description]
-            self.progress.emit(20, self.tr('cross_db_got_columns', len(columns)))
-
-            # 2. 如果需要，创建目标表
+            # 1. 如果需要，创建目标表
             if self.create_table:
-                self.progress.emit(30, self.tr('cross_db_creating_table'))
-                self._create_target_table(columns, source_cursor.description)
+                self.progress.emit(10, self.tr('cross_db_creating_table'))
+                self._create_target_table()
 
-            # 3. 批量插入数据
-            self.progress.emit(40, self.tr('cross_db_transferring_data'))
+            # 2. 批量插入数据
+            self.progress.emit(20, self.tr('cross_db_transferring_data'))
             total_rows = 0
-            batch = []
+            total = len(self.all_rows)
 
-            while True:
-                rows = source_cursor.fetchmany(self.batch_size)
-                if not rows:
-                    break
+            for i in range(0, total, self.batch_size):
+                if not self._is_running:
+                    self.finished.emit(False, self.tr('cross_db_transfer_cancelled'))
+                    return
 
-                batch.extend(rows)
-
-                # 批量插入
-                if len(batch) >= self.batch_size:
-                    self._insert_batch(columns, batch)
-                    total_rows += len(batch)
-                    progress_pct = min(40 + int(total_rows / 1000) * 5, 90)
-                    self.progress.emit(progress_pct, self.tr('cross_db_transferred_n_rows', total_rows))
-                    batch = []
-
-            # 插入剩余数据
-            if batch:
-                self._insert_batch(columns, batch)
+                batch = self.all_rows[i:i + self.batch_size]
+                self._insert_batch(batch)
                 total_rows += len(batch)
 
-            source_cursor.close()
+                progress_pct = min(20 + int(total_rows / max(total, 1) * 75), 95)
+                self.progress.emit(progress_pct, self.tr('cross_db_transferred_n_rows', total_rows))
 
             self.progress.emit(100, self.tr('cross_db_transfer_complete', total_rows))
             self.finished.emit(True, self.tr('cross_db_transfer_success', total_rows, self.target_table))
 
         except Exception as e:
             self.finished.emit(False, self.tr('cross_db_transfer_failed', str(e)))
-    
-    def _create_target_table(self, columns, description):
+
+    def _create_target_table(self):
         """创建目标表"""
-        # 获取目标数据库类型
         target_db_type = "MySQL"
         if hasattr(self.target_connector, 'get_database_type'):
             target_db_type = self.target_connector.get_database_type()
-        
-        # 构建 CREATE TABLE 语句
+
         col_defs = []
-        for i, col_name in enumerate(columns):
-            col_type = self._map_column_type(description[i], target_db_type)
-            col_defs.append(f"{col_name} {col_type}")
-        
+        for i, col_name in enumerate(self.columns):
+            type_code = self.description[i][1] if i < len(self.description) else 'VARCHAR'
+            col_type = _map_column_type_str(type_code, target_db_type)
+            # 转义列名
+            if target_db_type in ('MySQL', 'StarRocks'):
+                col_defs.append(f"`{col_name}` {col_type}")
+            elif target_db_type == 'PostgreSQL':
+                col_defs.append(f'"{col_name}" {col_type}')
+            else:
+                col_defs.append(f"{col_name} {col_type}")
+
         create_sql = f"CREATE TABLE IF NOT EXISTS {self.target_table} ({', '.join(col_defs)})"
-        
+
         target_conn = self.target_connector.get_connection()
         target_cursor = target_conn.cursor()
         target_cursor.execute(create_sql)
         target_conn.commit()
         target_cursor.close()
-    
-    def _map_column_type(self, col_desc, target_db_type):
-        """映射列类型到目标数据库"""
-        # col_desc: (name, type_code, display_size, internal_size, precision, scale, null_ok)
-        type_code = col_desc[1]
-        
-        # 简化的类型映射
-        if target_db_type == 'DuckDB':
-            # DuckDB 类型映射
-            type_map = {
-                0: 'INTEGER',      # NUMBER
-                1: 'VARCHAR',      # STRING
-                2: 'INTEGER',      # NUMBER
-                3: 'INTEGER',      # NUMBER
-                4: 'TIMESTAMP',    # DATETIME
-                5: 'DATE',         # DATE
-                12: 'TIMESTAMP',   # DATETIME
-                253: 'VARCHAR',    # VARCHAR
-                254: 'VARCHAR',    # STRING
-            }
-            return type_map.get(type_code, 'VARCHAR')
-        else:
-            # MySQL/StarRocks 类型映射
-            type_map = {
-                0: 'INT',
-                1: 'VARCHAR(255)',
-                2: 'INT',
-                3: 'BIGINT',
-                4: 'DATETIME',
-                5: 'DATE',
-                12: 'DATETIME',
-                253: 'VARCHAR(255)',
-                254: 'TEXT',
-            }
-            return type_map.get(type_code, 'VARCHAR(255)')
-    
-    def _insert_batch(self, columns, batch):
+
+    def _insert_batch(self, batch):
         """批量插入数据"""
         if not batch:
             return
-        
+
         target_conn = self.target_connector.get_connection()
         target_cursor = target_conn.cursor()
-        
-        # 构建 INSERT 语句
-        placeholders = ', '.join(['?' if hasattr(self.target_connector, 'get_database_type') 
-                                  and self.target_connector.get_database_type() in ['SQLite', 'DuckDB']
-                                  else '%s'] * len(columns))
-        insert_sql = f"INSERT INTO {self.target_table} ({', '.join(columns)}) VALUES ({placeholders})"
-        
-        # 批量插入
+
+        target_db_type = ""
+        if hasattr(self.target_connector, 'get_database_type'):
+            target_db_type = self.target_connector.get_database_type()
+
+        use_qmark = target_db_type in ('SQLite', 'DuckDB')
+        placeholder = '?' if use_qmark else '%s'
+        placeholders = ', '.join([placeholder] * len(self.columns))
+
+        # 转义列名
+        if target_db_type in ('MySQL', 'StarRocks'):
+            col_names = ', '.join([f'`{c}`' for c in self.columns])
+        elif target_db_type == 'PostgreSQL':
+            col_names = ', '.join([f'"{c}"' for c in self.columns])
+        else:
+            col_names = ', '.join(self.columns)
+
+        insert_sql = f"INSERT INTO {self.target_table} ({col_names}) VALUES ({placeholders})"
+
         target_cursor.executemany(insert_sql, batch)
         target_conn.commit()
         target_cursor.close()
@@ -356,15 +414,52 @@ class CrossDBTransferDialog(QDialog, I18nMixin):
         self.progress_label.setVisible(True)
         self.progress_bar.setValue(0)
 
-        # 创建传输线程
+        # ── 在主线程中从源数据库预取数据 ──
+        # DuckDB 连接不是线程安全的，不能在子线程中访问
+        self.progress_label.setText(self.tr('cross_db_querying_source'))
+        self.progress_bar.setValue(5)
+        QApplication.processEvents()
+
+        source_connector = self.active_connectors[source_name]
+        try:
+            source_conn = source_connector.get_connection()
+            source_cursor = source_conn.cursor()
+            source_cursor.execute(sql)
+
+            columns = [desc[0] for desc in source_cursor.description]
+            description = list(source_cursor.description)
+
+            self.progress_label.setText(self.tr('cross_db_got_columns', len(columns)))
+            self.progress_bar.setValue(10)
+            QApplication.processEvents()
+
+            # 一次性读取所有数据并转换类型
+            raw_rows = source_cursor.fetchall()
+            prefetched_rows = _sanitize_rows(raw_rows)
+            source_cursor.close()
+
+            self.progress_label.setText(self.tr('cross_db_transferred_n_rows', len(prefetched_rows)))
+            self.progress_bar.setValue(15)
+            QApplication.processEvents()
+
+        except Exception as e:
+            self.start_btn.setEnabled(True)
+            self.progress_bar.setVisible(False)
+            self.progress_label.setVisible(False)
+            QMessageBox.critical(self, self.tr('dialog_error'),
+                                 self.tr('cross_db_transfer_failed', str(e)))
+            return
+
+        # ── 在子线程中向目标数据库写入数据 ──
         self.transfer_thread = CrossDBTransferThread(
-            self.active_connectors[source_name],
             self.active_connectors[target_name],
-            sql,
+            columns,
+            description,
+            prefetched_rows,
             target_table,
             self.batch_size_spin.value(),
             self.create_table_check.isChecked(),
-            self.tr  # 传入翻译函数
+            self.tr
         )
 
         self.transfer_thread.progress.connect(self.on_progress)

@@ -24,9 +24,9 @@ class AIConfigDialog(QDialog):
         self.config = self.load_config()
         self.init_ui()
 
-    def tr(self, text):
+    def tr(self, key, *args):
         """翻译方法"""
-        return language_manager.translate(text)
+        return language_manager.translate(key, *args)
 
     def init_ui(self):
         self.setWindowTitle(self.tr('ai_config_title'))
@@ -131,7 +131,7 @@ class AIConfigDialog(QDialog):
 
             # 更新 URL（如果不是自定义）
             custom_label = self.tr('ai_config_provider_custom')
-            if provider_name != custom_label and provider_name != "自定义":
+            if provider_name != custom_label:
                 self.api_url_input.setText(provider["url"])
 
             # 更新模型列表
@@ -188,7 +188,7 @@ class AIConfigDialog(QDialog):
             success, message = generator.test_connection()
 
             if success:
-                QMessageBox.information(self, self.tr('ai_config_success'), message + "\n\n" + self.tr('ai_config_success'))
+                QMessageBox.information(self, self.tr('ai_config_success'), self.tr('ai_config_test_success_msg', message))
             else:
                 QMessageBox.critical(self, self.tr('ai_config_failed'), message)
         except requests.exceptions.Timeout:
